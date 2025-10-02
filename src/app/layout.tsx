@@ -2,7 +2,7 @@ import type {Metadata} from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Dashboard Lite',
+  title: 'Tawsellah',
   description: 'A minimal dashboard inspired by Google’s homepage.',
 };
 
