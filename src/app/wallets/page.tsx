@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -5,11 +6,13 @@ import { walletDb } from '@/lib/firebase-wallets';
 import { db } from '@/lib/firebase';
 import { ref, get } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Wallet, Search, User } from 'lucide-react';
+import { Wallet, Search, User, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type WalletData = {
   walletBalance: number;
@@ -27,12 +30,25 @@ type SearchResult = {
     wallet: WalletData;
 };
 
+type Transaction = {
+    id: string;
+    amount: number;
+    date: number;
+    description: string;
+    type: 'charge' | 'trip_earning';
+    tripId?: string;
+};
+
 export default function WalletsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
+
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [isTransactionsOpen, setIsTransactionsOpen] = useState(false);
+  const [loadingTransactions, setLoadingTransactions] = useState(false);
 
   const handleSearch = async () => {
     if (!searchTerm) {
@@ -45,7 +61,6 @@ export default function WalletsPage() {
     setSearchResult(null);
 
     try {
-        // 1. Fetch all drivers from the primary database
         const driversRef = ref(db, 'users');
         const driverSnapshot = await get(driversRef);
 
@@ -57,34 +72,33 @@ export default function WalletsPage() {
 
         const driversData = driverSnapshot.val();
         let foundDriver: DriverData | null = null;
+        let foundDriverId: string | null = null;
         
-        // 2. Find the driver with the matching phone number on the client-side
         for (const driverId in driversData) {
             if (driversData[driverId].phone === searchTerm) {
+                foundDriverId = driverId;
                 foundDriver = {
                     id: driverId,
                     fullName: driversData[driverId].fullName,
                     phone: driversData[driverId].phone,
                 };
-                break; // Stop searching once a match is found
+                break;
             }
         }
         
-        if (!foundDriver) {
+        if (!foundDriver || !foundDriverId) {
              setNotFound(true);
              setLoading(false);
              return;
         }
 
-        // 3. Use the found driver ID to get wallet data from the wallet database
-        const walletRef = ref(walletDb, `wallets/${foundDriver.id}`);
+        const walletRef = ref(walletDb, `wallets/${foundDriverId}`);
         const walletSnapshot = await get(walletRef);
 
         if (!walletSnapshot.exists()) {
-            // Found a driver but they don't have a wallet entry
              setSearchResult({
                 driver: foundDriver,
-                wallet: { walletBalance: 0 } // Assume 0 balance if no wallet
+                wallet: { walletBalance: 0 }
             });
         } else {
             setSearchResult({
@@ -106,6 +120,30 @@ export default function WalletsPage() {
       handleSearch();
     }
   };
+
+  const handleViewTransactions = async (driverId: string) => {
+    setLoadingTransactions(true);
+    setIsTransactionsOpen(true);
+    setTransactions([]);
+    try {
+        const transactionsRef = ref(walletDb, `walletTransactions/${driverId}`);
+        const snapshot = await get(transactionsRef);
+        if (snapshot.exists()) {
+            const data = snapshot.val();
+            const transactionsList: Transaction[] = Object.keys(data).map(key => ({
+                id: key,
+                ...data[key]
+            })).sort((a, b) => b.date - a.date); // Sort by most recent
+            setTransactions(transactionsList);
+        }
+    } catch (err) {
+        console.error("Error fetching transactions", err);
+        // Optionally set an error state for the dialog
+    } finally {
+        setLoadingTransactions(false);
+    }
+  };
+
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -187,7 +225,7 @@ export default function WalletsPage() {
                         )}
                     </CardContent>
                     <CardFooter>
-                        <Button className="w-full" variant="outline">
+                        <Button className="w-full" variant="outline" onClick={() => handleViewTransactions(searchResult.driver.id)}>
                             <Wallet className="mr-2 h-4 w-4" />
                             View Transactions
                         </Button>
@@ -195,6 +233,57 @@ export default function WalletsPage() {
                 </Card>
             )}
         </div>
+
+        <Dialog open={isTransactionsOpen} onOpenChange={setIsTransactionsOpen}>
+            <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Transaction History</DialogTitle>
+                    <DialogDescription>
+                        A list of recent transactions for {searchResult?.driver.fullName}.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="max-h-96 overflow-y-auto">
+                    {loadingTransactions ? (
+                        <div className="flex justify-center items-center h-40">
+                            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        </div>
+                    ) : transactions.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Type</TableHead>
+                                    <TableHead>Description</TableHead>
+                                    <TableHead className="text-right">Amount</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {transactions.map((tx) => (
+                                    <TableRow key={tx.id}>
+                                        <TableCell>{new Date(tx.date).toLocaleString()}</TableCell>
+                                        <TableCell>
+                                             <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                                                tx.type === 'trip_earning' ? 'bg-green-100 text-green-800' :
+                                                tx.type === 'charge' ? 'bg-blue-100 text-blue-800' :
+                                                'bg-gray-100 text-gray-800'
+                                            }`}>
+                                                {tx.type.replace('_', ' ')}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell>{tx.description}</TableCell>
+                                        <TableCell className={`text-right font-medium ${tx.type === 'trip_earning' || tx.type === 'charge' ? 'text-green-600' : 'text-red-600'}`}>
+                                           ${tx.amount.toFixed(2)}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-center text-muted-foreground py-8">No transactions found.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
