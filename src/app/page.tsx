@@ -25,9 +25,6 @@ export default function Home() {
             <MenubarTrigger className="text-base cursor-pointer">statistics</MenubarTrigger>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger className="text-base cursor-pointer">Chargingcodes</MenubarTrigger>
-          </MenubarMenu>
-          <MenubarMenu>
             <MenubarTrigger className="text-base cursor-pointer">Wallets</MenubarTrigger>
           </MenubarMenu>
           <MenubarMenu>
