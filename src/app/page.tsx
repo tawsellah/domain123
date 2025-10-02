@@ -22,7 +22,9 @@ export default function Home() {
             </Link>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger className="text-base cursor-pointer">customers</MenubarTrigger>
+            <Link href="/customer-details" passHref>
+              <MenubarTrigger className="text-base cursor-pointer">customers</MenubarTrigger>
+            </Link>
           </MenubarMenu>
           <MenubarMenu>
             <MenubarTrigger className="text-base cursor-pointer">statistics</MenubarTrigger>
