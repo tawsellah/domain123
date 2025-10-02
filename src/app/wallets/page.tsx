@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { walletDb } from '@/lib/firebase-wallets';
 import { db } from '@/lib/firebase';
-import { ref, get } from 'firebase/database';
+import { ref, get, update, push, serverTimestamp } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Wallet, Search, User, Loader2, PlusCircle, MinusCircle, Send } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useToast } from '@/hooks/use-toast';
+import { WalletActionDialog } from '@/components/WalletActionDialog';
 
 type WalletData = {
   walletBalance: number;
@@ -35,7 +37,7 @@ type Transaction = {
     amount: number;
     date: number;
     description: string;
-    type: 'charge' | 'trip_earning';
+    type: 'charge' | 'trip_earning' | 'deduct' | 'transfer';
     tripId?: string;
 };
 
@@ -49,6 +51,11 @@ export default function WalletsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isTransactionsOpen, setIsTransactionsOpen] = useState(false);
   const [loadingTransactions, setLoadingTransactions] = useState(false);
+
+  const [isActionDialogOpen, setIsActionDialogOpen] = useState(false);
+  const [actionType, setActionType] = useState<'Add' | 'Deduct' | 'Transfer' | null>(null);
+  const { toast } = useToast();
+
 
   const handleSearch = async () => {
     if (!searchTerm) {
@@ -138,9 +145,98 @@ export default function WalletsPage() {
         }
     } catch (err) {
         console.error("Error fetching transactions", err);
-        // Optionally set an error state for the dialog
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Failed to fetch transactions."
+        });
     } finally {
         setLoadingTransactions(false);
+    }
+  };
+
+  const handleOpenActionDialog = (type: 'Add' | 'Deduct' | 'Transfer') => {
+    setActionType(type);
+    setIsActionDialogOpen(true);
+  };
+
+  const handleWalletAction = async ({ amount, description }: { amount: number, description: string }) => {
+    if (!actionType || !searchResult) return;
+
+    const { driver, wallet } = searchResult;
+    const driverId = driver.id;
+    let newBalance = wallet.walletBalance;
+    let transactionType: Transaction['type'];
+
+    if (actionType === 'Add') {
+        newBalance += amount;
+        transactionType = 'charge';
+    } else if (actionType === 'Deduct') {
+        if (amount > wallet.walletBalance) {
+            toast({
+                variant: 'destructive',
+                title: 'Insufficient Balance',
+                description: `Cannot deduct $${amount.toFixed(2)} from a balance of $${wallet.walletBalance.toFixed(2)}.`,
+            });
+            return;
+        }
+        newBalance -= amount;
+        transactionType = 'deduct';
+    } else { // Transfer
+         if (amount > wallet.walletBalance) {
+            toast({
+                variant: 'destructive',
+                title: 'Insufficient Balance',
+                description: `Cannot transfer $${amount.toFixed(2)} from a balance of $${wallet.walletBalance.toFixed(2)}.`,
+            });
+            return;
+        }
+        newBalance -= amount; // For now, transfer is treated as a deduction.
+        transactionType = 'transfer';
+    }
+    
+    try {
+        // Update wallet balance
+        const walletRef = ref(walletDb, `wallets/${driverId}`);
+        await update(walletRef, {
+            walletBalance: newBalance,
+            updatedAt: serverTimestamp()
+        });
+
+        // Add transaction record
+        const transactionsRef = ref(walletDb, `walletTransactions/${driverId}`);
+        const newTransactionRef = push(transactionsRef);
+        await update(newTransactionRef, {
+            id: newTransactionRef.key,
+            amount,
+            description,
+            date: serverTimestamp(),
+            type: transactionType,
+        });
+
+        toast({
+            title: 'Success',
+            description: `Wallet updated successfully. New balance: $${newBalance.toFixed(2)}`,
+        });
+
+        // Update UI state
+        setSearchResult(prevResult => prevResult ? {
+            ...prevResult,
+            wallet: {
+                ...prevResult.wallet,
+                walletBalance: newBalance
+            }
+        } : null);
+
+        setIsActionDialogOpen(false);
+
+    } catch (err: any) {
+        console.error("Error performing wallet action:", err);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: err.message || `Failed to ${actionType.toLowerCase()} funds.`,
+        });
     }
   };
 
@@ -229,15 +325,15 @@ export default function WalletsPage() {
                             <Wallet className="mr-2 h-4 w-4" />
                             Transactions
                         </Button>
-                         <Button className="w-full" variant="outline">
+                         <Button className="w-full" variant="outline" onClick={() => handleOpenActionDialog('Add')}>
                             <PlusCircle className="mr-2 h-4 w-4 text-green-500" />
                             Add
                         </Button>
-                         <Button className="w-full" variant="outline">
+                         <Button className="w-full" variant="outline" onClick={() => handleOpenActionDialog('Deduct')}>
                             <MinusCircle className="mr-2 h-4 w-4 text-red-500" />
                             Deduct
                         </Button>
-                         <Button className="w-full" variant="outline">
+                         <Button className="w-full" variant="outline" onClick={() => handleOpenActionDialog('Transfer')}>
                             <Send className="mr-2 h-4 w-4" />
                             Transfer
                         </Button>
@@ -274,9 +370,11 @@ export default function WalletsPage() {
                                     <TableRow key={tx.id}>
                                         <TableCell>{new Date(tx.date).toLocaleString()}</TableCell>
                                         <TableCell>
-                                             <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                                             <span className={`px-2 py-1 text-xs font-semibold rounded-full capitalize ${
                                                 tx.type === 'trip_earning' ? 'bg-green-100 text-green-800' :
                                                 tx.type === 'charge' ? 'bg-blue-100 text-blue-800' :
+                                                tx.type === 'deduct' ? 'bg-red-100 text-red-800' :
+                                                tx.type === 'transfer' ? 'bg-yellow-100 text-yellow-800' :
                                                 'bg-gray-100 text-gray-800'
                                             }`}>
                                                 {tx.type.replace('_', ' ')}
@@ -296,7 +394,18 @@ export default function WalletsPage() {
                 </div>
             </DialogContent>
         </Dialog>
+        {actionType && (
+            <WalletActionDialog 
+                isOpen={isActionDialogOpen}
+                onClose={() => setIsActionDialogOpen(false)}
+                onSubmit={handleWalletAction}
+                actionType={actionType}
+                currentBalance={searchResult?.wallet.walletBalance || 0}
+            />
+        )}
       </div>
     </div>
   );
 }
+
+    
