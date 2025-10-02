@@ -50,13 +50,12 @@ export default function Home() {
             <Input
               type="search"
               placeholder="Search..."
-              className="w-full pl-16 pr-6 py-5 rounded-full text-lg shadow-sm focus:shadow-md transition-shadow border-2 border-transparent focus:border-primary h-auto"
+              className="w-full pl-16 pr-32 py-5 rounded-full text-lg shadow-sm focus:shadow-md transition-shadow border-2 border-transparent focus:border-primary h-auto"
               aria-label="Search"
             />
-          </div>
-
-          <div className="flex flex-wrap justify-center gap-4">
-            <Button className="h-auto px-10 py-3 rounded-full text-base font-medium shadow-sm hover:shadow-md transition-shadow">Search</Button>
+            <Button className="absolute right-2 top-1/2 -translate-y-1/2 h-auto px-8 py-3 rounded-full text-base font-medium shadow-sm hover:shadow-md transition-shadow">
+              Search
+            </Button>
           </div>
         </div>
       </main>
