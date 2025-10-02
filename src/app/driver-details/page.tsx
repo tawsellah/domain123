@@ -6,7 +6,8 @@ import { db } from '@/lib/firebase';
 import { ref, get } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck } from 'lucide-react';
+import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Search } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 
 type Driver = {
   id: string;
@@ -25,9 +26,11 @@ type Driver = {
 };
 
 export default function DriverDetails() {
-  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [allDrivers, setAllDrivers] = useState<Driver[]>([]);
+  const [filteredDrivers, setFilteredDrivers] = useState<Driver[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     const fetchDrivers = async () => {
@@ -39,15 +42,16 @@ export default function DriverDetails() {
         if (snapshot.exists()) {
           const usersData = snapshot.val();
           console.log("Driver data:", usersData);
-          // Convert the users object into an array
           const driversList = Object.keys(usersData).map(key => ({
             id: key,
             ...usersData[key]
           }));
-          setDrivers(driversList);
+          setAllDrivers(driversList);
+          setFilteredDrivers(driversList);
         } else {
           console.log("No documents found in 'users' path.");
-          setDrivers([]);
+          setAllDrivers([]);
+          setFilteredDrivers([]);
         }
 
       } catch (err: any) {
@@ -60,6 +64,18 @@ export default function DriverDetails() {
 
     fetchDrivers();
   }, []);
+
+  useEffect(() => {
+    if (searchTerm === '') {
+      setFilteredDrivers(allDrivers);
+    } else {
+      setFilteredDrivers(
+        allDrivers.filter(driver =>
+          driver.phone?.includes(searchTerm)
+        )
+      );
+    }
+  }, [searchTerm, allDrivers]);
 
   if (loading) {
     return (
@@ -101,11 +117,25 @@ export default function DriverDetails() {
   return (
     <div className="container mx-auto p-4">
       <h1 className="text-3xl font-bold mb-8 text-center">Driver Details</h1>
-      {drivers.length === 0 ? (
-        <p className="text-center text-muted-foreground text-lg">لا يوجد سائقين حاليا.</p>
+      
+      <div className="mb-8 max-w-md mx-auto">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+          <Input
+            type="text"
+            placeholder="ابحث بواسطة رقم الهاتف..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 rounded-full border-2"
+          />
+        </div>
+      </div>
+
+      {filteredDrivers.length === 0 ? (
+        <p className="text-center text-muted-foreground text-lg">{searchTerm ? 'لم يتم العثور على سائقين.' : 'لا يوجد سائقين حاليا.'}</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {drivers.map(driver => (
+          {filteredDrivers.map(driver => (
             <Card key={driver.id} className="overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
               <CardHeader className="bg-muted/30">
                 <div className="flex items-center gap-4">
