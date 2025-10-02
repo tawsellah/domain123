@@ -50,7 +50,7 @@ const CustomerCard = ({ customer }: { customer: Customer }) => (
 
 const CustomerList = ({ customers }: { customers: Customer[] }) => {
   if (customers.length === 0) {
-    return <p className="text-center text-muted-foreground text-lg">لم يتم العثور على عملاء.</p>;
+    return <p className="text-center text-muted-foreground text-lg">No customers found.</p>;
   }
 
   return (
@@ -162,7 +162,7 @@ export default function CustomerDetailsPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <Input
               type="text"
-              placeholder="ابحث بواسطة رقم الهاتف أو الاسم..."
+              placeholder="Search by phone number or name..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 rounded-full border-2"
@@ -171,13 +171,12 @@ export default function CustomerDetailsPage() {
       </div>
 
       {filteredCustomers.length === 0 && searchTerm ? (
-          <p className="text-center text-muted-foreground text-lg">لم يتم العثور على نتائج للبحث.</p>
+          <p className="text-center text-muted-foreground text-lg">No search results found.</p>
       ) : filteredCustomers.length === 0 ? (
-          <p className="text-center text-muted-foreground text-lg">لا يوجد عملاء حاليا.</p>
+          <p className="text-center text-muted-foreground text-lg">No customers yet.</p>
       ) : (
           <CustomerList customers={filteredCustomers} />
       )}
     </div>
   );
 }
-

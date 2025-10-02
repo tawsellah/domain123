@@ -119,13 +119,13 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
       <form onSubmit={form.handleSubmit(handleFormSubmit)}>
         <ScrollArea className="h-96 pr-6">
           <div className="space-y-4 p-1">
-            <h3 className="text-lg font-medium border-b pb-2">معلومات شخصية</h3>
+            <h3 className="text-lg font-medium border-b pb-2">Personal Information</h3>
             <FormField
               control={form.control}
               name="fullName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>الاسم الكامل</FormLabel>
+                  <FormLabel>Full Name</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -138,7 +138,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>البريد الإلكتروني</FormLabel>
+                  <FormLabel>Email</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -151,7 +151,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               name="phone"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>رقم الهاتف الأساسي</FormLabel>
+                  <FormLabel>Primary Phone</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -164,7 +164,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               name="secondaryPhone"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>رقم الهاتف الثانوي</FormLabel>
+                  <FormLabel>Secondary Phone</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -177,7 +177,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               name="idNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>رقم الهوية</FormLabel>
+                  <FormLabel>ID Number</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -190,7 +190,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
                 name="status"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>الحالة</FormLabel>
+                    <FormLabel>Status</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                         <SelectTrigger>
@@ -209,13 +209,13 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
             />
 
 
-            <h3 className="text-lg font-medium border-b pb-2 pt-4">معلومات المركبة</h3>
+            <h3 className="text-lg font-medium border-b pb-2 pt-4">Vehicle Information</h3>
              <FormField
               control={form.control}
               name="vehicleType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>نوع المركبة</FormLabel>
+                  <FormLabel>Vehicle Type</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -228,7 +228,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               name="vehicleColor"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>لون المركبة</FormLabel>
+                  <FormLabel>Vehicle Color</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -241,7 +241,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               name="vehicleYear"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>سنة الصنع</FormLabel>
+                  <FormLabel>Vehicle Year</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -254,7 +254,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               name="vehiclePlateNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>رقم اللوحة</FormLabel>
+                  <FormLabel>Plate Number</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -263,13 +263,13 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               )}
             />
             
-            <h3 className="text-lg font-medium border-b pb-2 pt-4">معلومات الرخصة</h3>
+            <h3 className="text-lg font-medium border-b pb-2 pt-4">License Information</h3>
             <FormField
               control={form.control}
               name="licenseNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>رقم الرخصة</FormLabel>
+                  <FormLabel>License Number</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -282,7 +282,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               name="licenseExpiry"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>تاريخ انتهاء الرخصة</FormLabel>
+                  <FormLabel>License Expiry Date</FormLabel>
                   <FormControl>
                     <Input type="date" {...field} />
                   </FormControl>
@@ -291,13 +291,13 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               )}
             />
 
-            <h3 className="text-lg font-medium border-b pb-2 pt-4">المعلومات المالية والرحلات</h3>
+            <h3 className="text-lg font-medium border-b pb-2 pt-4">Financial & Trip Information</h3>
              <FormField
               control={form.control}
               name="walletBalance"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>رصيد المحفظة</FormLabel>
+                  <FormLabel>Wallet Balance</FormLabel>
                   <FormControl>
                     <Input type="number" step="0.01" {...field} />
                   </FormControl>
@@ -310,7 +310,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               name="tripsCount"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>عدد الرحلات</FormLabel>
+                  <FormLabel>Trip Count</FormLabel>
                   <FormControl>
                     <Input type="number" {...field} />
                   </FormControl>
@@ -323,7 +323,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               name="rating"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>التقييم</FormLabel>
+                  <FormLabel>Rating</FormLabel>
                   <FormControl>
                     <Input type="number" step="0.1" {...field} />
                   </FormControl>
@@ -332,13 +332,13 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               )}
             />
 
-            <h3 className="text-lg font-medium border-b pb-2 pt-4">أخرى</h3>
+            <h3 className="text-lg font-medium border-b pb-2 pt-4">Other</h3>
              <FormField
               control={form.control}
               name="idPhotoUrl"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>رابط صورة الهوية</FormLabel>
+                  <FormLabel>ID Photo URL</FormLabel>
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
@@ -347,7 +347,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               )}
             />
 
-            <h3 className="text-lg font-medium border-b pb-2 pt-4">طرق الدفع</h3>
+            <h3 className="text-lg font-medium border-b pb-2 pt-4">Payment Methods</h3>
              <FormField
               control={form.control}
               name="paymentMethods.cash"
@@ -403,7 +403,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
         </ScrollArea>
         <div className="flex justify-end pt-6">
           <Button type="submit" disabled={formState.isSubmitting}>
-            {formState.isSubmitting ? 'جاري الحفظ...' : 'حفظ التغييرات'}
+            {formState.isSubmitting ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>
       </form>

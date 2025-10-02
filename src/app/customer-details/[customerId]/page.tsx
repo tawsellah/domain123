@@ -117,9 +117,9 @@ export default function CustomerDetailPage() {
         return (
             <div className="container mx-auto p-4 text-center">
                 <Button onClick={() => router.back()} variant="ghost" className="mb-4">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> رجوع
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
-                <h1 className="text-3xl font-bold mb-8 text-destructive">خطأ</h1>
+                <h1 className="text-3xl font-bold mb-8 text-destructive">Error</h1>
                 <p className="text-destructive-foreground bg-destructive p-4 rounded-md">{error}</p>
             </div>
         );
@@ -129,9 +129,9 @@ export default function CustomerDetailPage() {
         return (
              <div className="container mx-auto p-4 text-center">
                  <Button onClick={() => router.back()} variant="ghost" className="mb-4">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> رجوع
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
-                <p>لم يتم العثور على بيانات العميل.</p>
+                <p>Customer data not found.</p>
             </div>
         );
     }
@@ -140,7 +140,7 @@ export default function CustomerDetailPage() {
         <div className="bg-muted/40 min-h-screen">
             <div className="container mx-auto p-4 md:p-8">
                 <Button onClick={() => router.back()} variant="ghost" className="mb-6">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> رجوع إلى القائمة
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to List
                 </Button>
 
                 <Card className="overflow-hidden shadow-xl mb-8">
@@ -156,31 +156,31 @@ export default function CustomerDetailPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
-                        <DetailItem icon={<User />} label="الاسم الكامل" value={customer.fullName} />
-                        <DetailItem icon={<Mail />} label="البريد الإلكتروني" value={customer.email} />
-                        <DetailItem icon={<Phone />} label="رقم الهاتف" value={customer.phoneNumber} />
-                        <DetailItem icon={<User />} label="الجنس" value={customer.gender} />
-                        <DetailItem icon={<Calendar />} label="تاريخ الإنشاء" value={customer.createdAt ? new Date(customer.createdAt).toLocaleDateString() : 'N/A'} />
+                        <DetailItem icon={<User />} label="Full Name" value={customer.fullName} />
+                        <DetailItem icon={<Mail />} label="Email" value={customer.email} />
+                        <DetailItem icon={<Phone />} label="Phone Number" value={customer.phoneNumber} />
+                        <DetailItem icon={<User />} label="Gender" value={customer.gender} />
+                        <DetailItem icon={<Calendar />} label="Created At" value={customer.createdAt ? new Date(customer.createdAt).toLocaleDateString() : 'N/A'} />
                     </CardContent>
                 </Card>
 
                 <Card className="overflow-hidden shadow-xl">
                     <CardHeader>
-                        <CardTitle>تاريخ الرحلات</CardTitle>
-                        <CardDescription>قائمة بجميع الرحلات التي قام بها العميل.</CardDescription>
+                        <CardTitle>Trip History</CardTitle>
+                        <CardDescription>A list of all trips taken by the customer.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         {trips.length > 0 ? (
                              <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>من</TableHead>
-                                        <TableHead>إلى</TableHead>
-                                        <TableHead>تاريخ الرحلة</TableHead>
-                                        <TableHead>السعر</TableHead>
-                                        <TableHead>الحالة</TableHead>
-                                        <TableHead>السائق</TableHead>
-                                        <TableHead>طريقة الدفع</TableHead>
+                                        <TableHead>From</TableHead>
+                                        <TableHead>To</TableHead>
+                                        <TableHead>Trip Date</TableHead>
+                                        <TableHead>Price</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead>Driver</TableHead>
+                                        <TableHead>Payment Method</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -214,7 +214,7 @@ export default function CustomerDetailPage() {
                                 </TableBody>
                             </Table>
                         ) : (
-                            <p className="text-center text-muted-foreground py-8">لا يوجد رحلات مسجلة لهذا العميل.</p>
+                            <p className="text-center text-muted-foreground py-8">No recorded trips for this customer.</p>
                         )}
                     </CardContent>
                 </Card>

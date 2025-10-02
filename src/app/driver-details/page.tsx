@@ -91,7 +91,7 @@ const DriverCard = ({ driver, onApprove }: DriverCardProps) => (
             e.stopPropagation();
             onApprove(driver.id);
         }} className="w-full">
-          قبول
+          Approve
         </Button>
       </CardFooter>
     )}
@@ -100,7 +100,7 @@ const DriverCard = ({ driver, onApprove }: DriverCardProps) => (
 
 const DriverList = ({ drivers, onApprove }: { drivers: Driver[], onApprove?: (driverId: string) => void }) => {
   if (drivers.length === 0) {
-    return <p className="text-center text-muted-foreground text-lg">لم يتم العثور على سائقين.</p>;
+    return <p className="text-center text-muted-foreground text-lg">No drivers found.</p>;
   }
 
   return (
@@ -218,7 +218,7 @@ export default function DriverDetails() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <Input
               type="text"
-              placeholder="ابحث بواسطة رقم الهاتف أو الاسم..."
+              placeholder="Search by phone number or name..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 rounded-full border-2"
@@ -228,23 +228,23 @@ export default function DriverDetails() {
 
       <Tabs defaultValue="active-drivers" className="w-full">
         <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="active-drivers">السائقون النشطون</TabsTrigger>
-          <TabsTrigger value="waiting-list">لائحة الانتظار</TabsTrigger>
+          <TabsTrigger value="active-drivers">Active Drivers</TabsTrigger>
+          <TabsTrigger value="waiting-list">Waiting List</TabsTrigger>
         </TabsList>
         <TabsContent value="active-drivers" className="mt-8">
             {activeDrivers.length === 0 && searchTerm ? (
-                <p className="text-center text-muted-foreground text-lg">لم يتم العثور على نتائج للبحث.</p>
+                <p className="text-center text-muted-foreground text-lg">No search results found.</p>
             ) : activeDrivers.length === 0 ? (
-                <p className="text-center text-muted-foreground text-lg">لا يوجد سائقين نشطين.</p>
+                <p className="text-center text-muted-foreground text-lg">No active drivers.</p>
             ) : (
                 <DriverList drivers={activeDrivers} />
             )}
         </TabsContent>
         <TabsContent value="waiting-list" className="mt-8">
              {waitingListDrivers.length === 0 && searchTerm ? (
-                 <p className="text-center text-muted-foreground text-lg">لم يتم العثور على نتائج للبحث.</p>
+                 <p className="text-center text-muted-foreground text-lg">No search results found.</p>
              ) : waitingListDrivers.length === 0 ? (
-                 <p className="text-center text-muted-foreground text-lg">لائحة الانتظار فارغة.</p>
+                 <p className="text-center text-muted-foreground text-lg">The waiting list is empty.</p>
             ) : (
                 <DriverList drivers={waitingListDrivers} onApprove={handleApproveDriver} />
             )}

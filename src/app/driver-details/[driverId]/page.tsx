@@ -174,7 +174,7 @@ export default function DriverDetailPage() {
         <div className="bg-muted/40 min-h-screen">
             <div className="container mx-auto p-4 md:p-8">
                 <Button onClick={() => router.back()} variant="ghost" className="mb-6">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> رجوع إلى القائمة
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to List
                 </Button>
 
                 <Card className="overflow-hidden shadow-xl">
@@ -201,12 +201,12 @@ export default function DriverDetailPage() {
                              <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                                 <DialogTrigger asChild>
                                     <Button variant="outline" size="lg">
-                                        <Pencil className="mr-2 h-4 w-4" /> تعديل
+                                        <Pencil className="mr-2 h-4 w-4" /> Edit
                                     </Button>
                                 </DialogTrigger>
                                 <DialogContent className="sm:max-w-[600px]">
                                     <DialogHeader>
-                                        <DialogTitle>تعديل بيانات السائق</DialogTitle>
+                                        <DialogTitle>Edit Driver Details</DialogTitle>
                                     </DialogHeader>
                                     {driver && <EditDriverForm driver={driver} onSubmit={handleUpdateDriver} />}
                                 </DialogContent>
@@ -215,32 +215,32 @@ export default function DriverDetailPage() {
                     </CardHeader>
                     <CardContent className="p-6 md:p-8">
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
-                            <h3 className="text-xl font-semibold col-span-full border-b pb-2 mb-2">معلومات شخصية</h3>
-                            <DetailItem icon={<User />} label="الاسم الكامل" value={driver.fullName} />
-                            <DetailItem icon={<Mail />} label="البريد الإلكتروني" value={driver.email} />
-                            <DetailItem icon={<Phone />} label="رقم الهاتف الأساسي" value={driver.phone} />
-                             <DetailItem icon={<Phone />} label="رقم الهاتف الثانوي" value={driver.secondaryPhone} />
-                            <DetailItem icon={<Hash />} label="رقم الهوية" value={driver.idNumber} />
-                            <DetailItem icon={<Calendar />} label="تاريخ الإنشاء" value={driver.createdAt ? new Date(driver.createdAt).toLocaleDateString() : 'N/A'} />
+                            <h3 className="text-xl font-semibold col-span-full border-b pb-2 mb-2">Personal Information</h3>
+                            <DetailItem icon={<User />} label="Full Name" value={driver.fullName} />
+                            <DetailItem icon={<Mail />} label="Email" value={driver.email} />
+                            <DetailItem icon={<Phone />} label="Primary Phone" value={driver.phone} />
+                             <DetailItem icon={<Phone />} label="Secondary Phone" value={driver.secondaryPhone} />
+                            <DetailItem icon={<Hash />} label="ID Number" value={driver.idNumber} />
+                            <DetailItem icon={<Calendar />} label="Created At" value={driver.createdAt ? new Date(driver.createdAt).toLocaleDateString() : 'N/A'} />
                             
-                             <h3 className="text-xl font-semibold col-span-full border-b pb-2 mb-2 mt-4">معلومات المركبة</h3>
-                            <DetailItem icon={<Car />} label="نوع المركبة" value={driver.vehicleType} />
-                             <DetailItem icon={<Car />} label="لون المركبة" value={driver.vehicleColor} />
-                             <DetailItem icon={<Car />} label="سنة الصنع" value={driver.vehicleYear} />
-                            <DetailItem icon={<Hash />} label="رقم اللوحة" value={driver.vehiclePlateNumber} />
+                             <h3 className="text-xl font-semibold col-span-full border-b pb-2 mb-2 mt-4">Vehicle Information</h3>
+                            <DetailItem icon={<Car />} label="Vehicle Type" value={driver.vehicleType} />
+                             <DetailItem icon={<Car />} label="Vehicle Color" value={driver.vehicleColor} />
+                             <DetailItem icon={<Car />} label="Vehicle Year" value={driver.vehicleYear} />
+                            <DetailItem icon={<Hash />} label="Plate Number" value={driver.vehiclePlateNumber} />
                             
-                             <h3 className="text-xl font-semibold col-span-full border-b pb-2 mb-2 mt-4">معلومات الرخصة</h3>
-                            <DetailItem icon={<ShieldCheck />} label="رقم الرخصة" value={driver.licenseNumber} />
-                            <DetailItem icon={<Calendar />} label="تاريخ انتهاء الرخصة" value={driver.licenseExpiry} />
+                             <h3 className="text-xl font-semibold col-span-full border-b pb-2 mb-2 mt-4">License Information</h3>
+                            <DetailItem icon={<ShieldCheck />} label="License Number" value={driver.licenseNumber} />
+                            <DetailItem icon={<Calendar />} label="License Expiry" value={driver.licenseExpiry} />
                             
-                             <h3 className="text-xl font-semibold col-span-full border-b pb-2 mb-2 mt-4">المعلومات المالية والرحلات</h3>
-                             <DetailItem icon={<Wallet />} label="رصيد المحفظة" value={`$${driver.walletBalance?.toFixed(2) || '0.00'}`} />
-                             <DetailItem icon={<Hash />} label="عدد الرحلات" value={driver.tripsCount || 0} />
+                             <h3 className="text-xl font-semibold col-span-full border-b pb-2 mb-2 mt-4">Financial & Trip Information</h3>
+                             <DetailItem icon={<Wallet />} label="Wallet Balance" value={`$${driver.walletBalance?.toFixed(2) || '0.00'}`} />
+                             <DetailItem icon={<Hash />} label="Trip Count" value={driver.tripsCount || 0} />
                         </div>
                         
                         {driver.idPhotoUrl && (
                              <div className="mt-8">
-                                <h3 className="text-xl font-semibold border-b pb-2 mb-4">صورة الهوية</h3>
+                                <h3 className="text-xl font-semibold border-b pb-2 mb-4">ID Photo</h3>
                                 <div className="relative w-full max-w-sm h-64 rounded-lg overflow-hidden border-2 border-dashed">
                                      <Image src={driver.idPhotoUrl} alt="ID Photo" layout="fill" objectFit="contain" />
                                 </div>
@@ -249,7 +249,7 @@ export default function DriverDetailPage() {
                         
                         {driver.paymentMethods && (
                             <div className="mt-8">
-                                <h3 className="text-xl font-semibold border-b pb-2 mb-4">طرق الدفع</h3>
+                                <h3 className="text-xl font-semibold border-b pb-2 mb-4">Payment Methods</h3>
                                 <div className="flex gap-4">
                                    {driver.paymentMethods.cash && <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">Cash</span>}
                                    {driver.paymentMethods.click && <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">Click</span>}
@@ -264,4 +264,3 @@ export default function DriverDetailPage() {
         </div>
     );
 }
-
