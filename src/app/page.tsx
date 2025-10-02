@@ -27,19 +27,29 @@ export default function Home() {
             </Link>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger className="text-base cursor-pointer">statistics</MenubarTrigger>
+            <Link href="/statistics" passHref>
+              <MenubarTrigger className="text-base cursor-pointer">statistics</MenubarTrigger>
+            </Link>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger className="text-base cursor-pointer">Wallets</MenubarTrigger>
+            <Link href="/wallets" passHref>
+              <MenubarTrigger className="text-base cursor-pointer">Wallets</MenubarTrigger>
+            </Link>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger className="text-base cursor-pointer">Support</MenubarTrigger>
+            <Link href="/support" passHref>
+              <MenubarTrigger className="text-base cursor-pointer">Support</MenubarTrigger>
+            </Link>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger className="text-base cursor-pointer">Pricing</MenubarTrigger>
+            <Link href="/pricing" passHref>
+              <MenubarTrigger className="text-base cursor-pointer">Pricing</MenubarTrigger>
+            </Link>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger className="text-base cursor-pointer">Management</MenubarTrigger>
+            <Link href="/management" passHref>
+              <MenubarTrigger className="text-base cursor-pointer">Management</MenubarTrigger>
+            </Link>
           </MenubarMenu>
         </Menubar>
       </header>
