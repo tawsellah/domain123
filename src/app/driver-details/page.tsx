@@ -6,8 +6,9 @@ import { db } from '@/lib/firebase';
 import { ref, get } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Search } from 'lucide-react';
+import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Search, Clock } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Driver = {
   id: string;
@@ -23,11 +24,77 @@ type Driver = {
   rating?: number;
   walletBalance?: number;
   idPhotoUrl?: string;
+  status?: string;
 };
+
+const DriverCard = ({ driver }: { driver: Driver }) => (
+  <Card className="overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
+    <CardHeader className="bg-muted/30">
+      <div className="flex items-center gap-4">
+        <Avatar className="h-16 w-16 border-2 border-primary">
+          <AvatarImage src={driver.idPhotoUrl} alt={driver.fullName} />
+          <AvatarFallback><User /></AvatarFallback>
+        </Avatar>
+        <div>
+          <CardTitle className="text-xl">{driver.fullName || 'N/A'}</CardTitle>
+          <CardDescription className="flex items-center gap-2 pt-1">
+            <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" /> {driver.rating?.toFixed(1) || 'N/A'}
+          </CardDescription>
+        </div>
+      </div>
+    </CardHeader>
+    <CardContent className="p-6 space-y-4 text-sm">
+      <div className="flex items-center gap-3">
+        <Mail className="w-5 h-5 text-muted-foreground" />
+        <span>{driver.email || 'N/A'}</span>
+      </div>
+       <div className="flex items-center gap-3">
+        <Phone className="w-5 h-5 text-muted-foreground" />
+        <span>{driver.phone || 'N/A'}</span>
+      </div>
+       <div className="flex items-center gap-3">
+        <Car className="w-5 h-5 text-muted-foreground" />
+        <span>{`${driver.vehicleType || ''} ${driver.vehicleColor || ''} (${driver.vehiclePlateNumber || 'N/A'})`}</span>
+      </div>
+      <div className="flex items-center gap-3">
+        <ShieldCheck className="w-5 h-5 text-muted-foreground" />
+         <span>Lic: {driver.licenseNumber || 'N/A'} (Exp: {driver.licenseExpiry || 'N/A'})</span>
+      </div>
+       <div className="flex items-center gap-3">
+        <Hash className="w-5 h-5 text-muted-foreground" />
+        <span>{driver.tripsCount || 0} Trips</span>
+      </div>
+       <div className="flex items-center gap-3">
+        <Wallet className="w-5 h-5 text-muted-foreground" />
+        <span>${driver.walletBalance?.toFixed(2) || '0.00'}</span>
+      </div>
+        {driver.status && (
+            <div className="flex items-center gap-3">
+                <Clock className="w-5 h-5 text-muted-foreground" />
+                <span className={`font-bold ${driver.status === 'active' ? 'text-green-600' : 'text-amber-600'}`}>{driver.status}</span>
+            </div>
+        )}
+    </CardContent>
+  </Card>
+);
+
+const DriverList = ({ drivers }: { drivers: Driver[] }) => {
+  if (drivers.length === 0) {
+    return <p className="text-center text-muted-foreground text-lg">لم يتم العثور على سائقين.</p>;
+  }
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      {drivers.map(driver => (
+        <DriverCard key={driver.id} driver={driver} />
+      ))}
+    </div>
+  );
+};
+
 
 export default function DriverDetails() {
   const [allDrivers, setAllDrivers] = useState<Driver[]>([]);
-  const [filteredDrivers, setFilteredDrivers] = useState<Driver[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -47,11 +114,9 @@ export default function DriverDetails() {
             ...usersData[key]
           }));
           setAllDrivers(driversList);
-          setFilteredDrivers(driversList);
         } else {
           console.log("No documents found in 'users' path.");
           setAllDrivers([]);
-          setFilteredDrivers([]);
         }
 
       } catch (err: any) {
@@ -65,17 +130,9 @@ export default function DriverDetails() {
     fetchDrivers();
   }, []);
 
-  useEffect(() => {
-    if (searchTerm === '') {
-      setFilteredDrivers(allDrivers);
-    } else {
-      setFilteredDrivers(
-        allDrivers.filter(driver =>
-          driver.phone?.includes(searchTerm)
-        )
-      );
-    }
-  }, [searchTerm, allDrivers]);
+  const activeDrivers = allDrivers.filter(driver => driver.status === 'active' && driver.phone?.includes(searchTerm));
+  const waitingListDrivers = allDrivers.filter(driver => driver.status !== 'active');
+
 
   if (loading) {
     return (
@@ -118,69 +175,38 @@ export default function DriverDetails() {
     <div className="container mx-auto p-4">
       <h1 className="text-3xl font-bold mb-8 text-center">Driver Details</h1>
       
-      <div className="mb-8 max-w-md mx-auto">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder="ابحث بواسطة رقم الهاتف..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-full border-2"
-          />
-        </div>
-      </div>
-
-      {filteredDrivers.length === 0 ? (
-        <p className="text-center text-muted-foreground text-lg">{searchTerm ? 'لم يتم العثور على سائقين.' : 'لا يوجد سائقين حاليا.'}</p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {filteredDrivers.map(driver => (
-            <Card key={driver.id} className="overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
-              <CardHeader className="bg-muted/30">
-                <div className="flex items-center gap-4">
-                  <Avatar className="h-16 w-16 border-2 border-primary">
-                    <AvatarImage src={driver.idPhotoUrl} alt={driver.fullName} />
-                    <AvatarFallback><User /></AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <CardTitle className="text-xl">{driver.fullName || 'N/A'}</CardTitle>
-                    <CardDescription className="flex items-center gap-2 pt-1">
-                      <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" /> {driver.rating?.toFixed(1) || 'N/A'}
-                    </CardDescription>
-                  </div>
+      <Tabs defaultValue="active-drivers" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="active-drivers">السائقون النشطون</TabsTrigger>
+          <TabsTrigger value="waiting-list">لائحة الانتظار</TabsTrigger>
+        </TabsList>
+        <TabsContent value="active-drivers" className="mt-8">
+            <div className="mb-8 max-w-md mx-auto">
+                <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                    type="text"
+                    placeholder="ابحث بواسطة رقم الهاتف..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2 rounded-full border-2"
+                />
                 </div>
-              </CardHeader>
-              <CardContent className="p-6 space-y-4 text-sm">
-                <div className="flex items-center gap-3">
-                  <Mail className="w-5 h-5 text-muted-foreground" />
-                  <span>{driver.email || 'N/A'}</span>
-                </div>
-                 <div className="flex items-center gap-3">
-                  <Phone className="w-5 h-5 text-muted-foreground" />
-                  <span>{driver.phone || 'N/A'}</span>
-                </div>
-                 <div className="flex items-center gap-3">
-                  <Car className="w-5 h-5 text-muted-foreground" />
-                  <span>{`${driver.vehicleType || ''} ${driver.vehicleColor || ''} (${driver.vehiclePlateNumber || 'N/A'})`}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <ShieldCheck className="w-5 h-5 text-muted-foreground" />
-                   <span>Lic: {driver.licenseNumber || 'N/A'} (Exp: {driver.licenseExpiry || 'N/A'})</span>
-                </div>
-                 <div className="flex items-center gap-3">
-                  <Hash className="w-5 h-5 text-muted-foreground" />
-                  <span>{driver.tripsCount || 0} Trips</span>
-                </div>
-                 <div className="flex items-center gap-3">
-                  <Wallet className="w-5 h-5 text-muted-foreground" />
-                  <span>${driver.walletBalance?.toFixed(2) || '0.00'}</span>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+            </div>
+            {allDrivers.length === 0 ? (
+                <p className="text-center text-muted-foreground text-lg">لا يوجد سائقين حاليا.</p>
+            ) : (
+                <DriverList drivers={activeDrivers} />
+            )}
+        </TabsContent>
+        <TabsContent value="waiting-list" className="mt-8">
+            {allDrivers.length === 0 ? (
+                 <p className="text-center text-muted-foreground text-lg">لا يوجد سائقين حاليا.</p>
+            ) : (
+                <DriverList drivers={waitingListDrivers} />
+            )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
