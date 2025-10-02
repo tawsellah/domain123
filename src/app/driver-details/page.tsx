@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { db } from '@/lib/firebase';
 import { ref, get, update } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -36,55 +37,60 @@ type DriverCardProps = {
 
 const DriverCard = ({ driver, onApprove }: DriverCardProps) => (
   <Card className="overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
-    <CardHeader className="bg-muted/30">
-      <div className="flex items-center gap-4">
-        <Avatar className="h-16 w-16 border-2 border-primary">
-          <AvatarImage src={driver.idPhotoUrl} alt={driver.fullName} />
-          <AvatarFallback><User /></AvatarFallback>
-        </Avatar>
-        <div>
-          <CardTitle className="text-xl">{driver.fullName || 'N/A'}</CardTitle>
-          <CardDescription className="flex items-center gap-2 pt-1">
-            <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" /> {driver.rating?.toFixed(1) || 'N/A'}
-          </CardDescription>
+    <Link href={`/driver-details/${driver.id}`} className="flex flex-col flex-grow">
+      <CardHeader className="bg-muted/30">
+        <div className="flex items-center gap-4">
+          <Avatar className="h-16 w-16 border-2 border-primary">
+            <AvatarImage src={driver.idPhotoUrl} alt={driver.fullName} />
+            <AvatarFallback><User /></AvatarFallback>
+          </Avatar>
+          <div>
+            <CardTitle className="text-xl">{driver.fullName || 'N/A'}</CardTitle>
+            <CardDescription className="flex items-center gap-2 pt-1">
+              <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" /> {driver.rating?.toFixed(1) || 'N/A'}
+            </CardDescription>
+          </div>
         </div>
-      </div>
-    </CardHeader>
-    <CardContent className="p-6 space-y-4 text-sm flex-grow">
-      <div className="flex items-center gap-3">
-        <Mail className="w-5 h-5 text-muted-foreground" />
-        <span>{driver.email || 'N/A'}</span>
-      </div>
-       <div className="flex items-center gap-3">
-        <Phone className="w-5 h-5 text-muted-foreground" />
-        <span>{driver.phone || 'N/A'}</span>
-      </div>
-       <div className="flex items-center gap-3">
-        <Car className="w-5 h-5 text-muted-foreground" />
-        <span>{`${driver.vehicleType || ''} ${driver.vehicleColor || ''} (${driver.vehiclePlateNumber || 'N/A'})`}</span>
-      </div>
-      <div className="flex items-center gap-3">
-        <ShieldCheck className="w-5 h-5 text-muted-foreground" />
-         <span>Lic: {driver.licenseNumber || 'N/A'} (Exp: {driver.licenseExpiry || 'N/A'})</span>
-      </div>
-       <div className="flex items-center gap-3">
-        <Hash className="w-5 h-5 text-muted-foreground" />
-        <span>{driver.tripsCount || 0} Trips</span>
-      </div>
-       <div className="flex items-center gap-3">
-        <Wallet className="w-5 h-5 text-muted-foreground" />
-        <span>${driver.walletBalance?.toFixed(2) || '0.00'}</span>
-      </div>
-        {driver.status && (
-            <div className="flex items-center gap-3">
-                <Clock className="w-5 h-5 text-muted-foreground" />
-                <span className={`font-bold capitalize ${driver.status === 'active' ? 'text-green-600' : 'text-amber-600'}`}>{driver.status}</span>
-            </div>
-        )}
-    </CardContent>
+      </CardHeader>
+      <CardContent className="p-6 space-y-4 text-sm flex-grow">
+        <div className="flex items-center gap-3">
+          <Mail className="w-5 h-5 text-muted-foreground" />
+          <span>{driver.email || 'N/A'}</span>
+        </div>
+         <div className="flex items-center gap-3">
+          <Phone className="w-5 h-5 text-muted-foreground" />
+          <span>{driver.phone || 'N/A'}</span>
+        </div>
+         <div className="flex items-center gap-3">
+          <Car className="w-5 h-5 text-muted-foreground" />
+          <span>{`${driver.vehicleType || ''} ${driver.vehicleColor || ''} (${driver.vehiclePlateNumber || 'N/A'})`}</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <ShieldCheck className="w-5 h-5 text-muted-foreground" />
+           <span>Lic: {driver.licenseNumber || 'N/A'} (Exp: {driver.licenseExpiry || 'N/A'})</span>
+        </div>
+         <div className="flex items-center gap-3">
+          <Hash className="w-5 h-5 text-muted-foreground" />
+          <span>{driver.tripsCount || 0} Trips</span>
+        </div>
+         <div className="flex items-center gap-3">
+          <Wallet className="w-5 h-5 text-muted-foreground" />
+          <span>${driver.walletBalance?.toFixed(2) || '0.00'}</span>
+        </div>
+          {driver.status && (
+              <div className="flex items-center gap-3">
+                  <Clock className="w-5 h-5 text-muted-foreground" />
+                  <span className={`font-bold capitalize ${driver.status === 'active' ? 'text-green-600' : 'text-amber-600'}`}>{driver.status}</span>
+              </div>
+          )}
+      </CardContent>
+    </Link>
     {onApprove && driver.status !== 'active' && (
-      <CardFooter className="p-4 bg-muted/30">
-        <Button onClick={() => onApprove(driver.id)} className="w-full">
+      <CardFooter className="p-4 bg-muted/30 border-t">
+        <Button onClick={(e) => {
+            e.stopPropagation();
+            onApprove(driver.id);
+        }} className="w-full">
           قبول
         </Button>
       </CardFooter>
@@ -116,20 +122,17 @@ export default function DriverDetails() {
   useEffect(() => {
     const fetchDrivers = async () => {
       try {
-        console.log("Fetching drivers from Realtime Database...");
         const usersRef = ref(db, 'users');
         const snapshot = await get(usersRef);
         
         if (snapshot.exists()) {
           const usersData = snapshot.val();
-          console.log("Driver data:", usersData);
           const driversList = Object.keys(usersData).map(key => ({
             id: key,
             ...usersData[key]
           }));
           setAllDrivers(driversList);
         } else {
-          console.log("No documents found in 'users' path.");
           setAllDrivers([]);
         }
 
