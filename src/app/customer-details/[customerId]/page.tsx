@@ -205,7 +205,7 @@ export default function CustomerDetailPage() {
                                                     {trip.driverNameSnapshot}
                                                 </Link>
                                                 ) : (
-                                                    trip.driverNameSnapshot
+                                                    trip.driverNameSnapshot || 'N/A'
                                                 )}
                                             </TableCell>
                                             <TableCell>{trip.paymentType}</TableCell>
