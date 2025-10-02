@@ -30,6 +30,12 @@ export default function Home() {
           <MenubarMenu>
             <MenubarTrigger className="text-base cursor-pointer">Wallets</MenubarTrigger>
           </MenubarMenu>
+          <MenubarMenu>
+            <MenubarTrigger className="text-base cursor-pointer">Support</MenubarTrigger>
+          </MenubarMenu>
+          <MenubarMenu>
+            <MenubarTrigger className="text-base cursor-pointer">Pricing</MenubarTrigger>
+          </MenubarMenu>
         </Menubar>
       </header>
       <main className="flex items-center justify-center flex-grow p-4">
