@@ -1,5 +1,5 @@
 // Import the functions you need from the SDKs you need
-import { initializeApp, getApps, getApp } from "firebase/app";
+import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
 import { getDatabase } from "firebase/database";
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
@@ -15,8 +15,14 @@ const firebaseConfig = {
   databaseURL: "https://driverprofile-82715-default-rtdb.firebaseio.com"
 };
 
-// Initialize Firebase
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+// Initialize Firebase with a unique name
+let app: FirebaseApp;
+try {
+    app = getApp("driverApp");
+} catch (e) {
+    app = initializeApp(firebaseConfig, "driverApp");
+}
+
 const db = getDatabase(app);
 
 export { db };
