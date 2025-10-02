@@ -49,7 +49,7 @@ export function WalletActionDialog({ isOpen, onClose, onSubmit, actionType, curr
     }
   };
    const getActionDescription = () => {
-    return `Current Balance: $${currentBalance.toFixed(2)}. Enter the amount and a note for this transaction.`;
+    return `Current Balance: ${currentBalance.toFixed(2)} JOD. Enter the amount and a note for this transaction.`;
   };
 
   return (

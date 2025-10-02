@@ -134,7 +134,7 @@ export default function PricingPage() {
               <CardContent className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-sm font-medium">Fixed Commission ($)</label>
+                    <label className="text-sm font-medium">Fixed Commission (JOD)</label>
                     <Input
                       type="number"
                       value={tier.commissionFixed}

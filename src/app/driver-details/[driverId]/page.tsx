@@ -234,7 +234,7 @@ export default function DriverDetailPage() {
                             <DetailItem icon={<Calendar />} label="License Expiry" value={driver.licenseExpiry} />
                             
                              <h3 className="text-xl font-semibold col-span-full border-b pb-2 mb-2 mt-4">Financial & Trip Information</h3>
-                             <DetailItem icon={<Wallet />} label="Wallet Balance" value={`$${driver.walletBalance?.toFixed(2) || '0.00'}`} />
+                             <DetailItem icon={<Wallet />} label="Wallet Balance" value={`${driver.walletBalance?.toFixed(2) || '0.00'} JOD`} />
                              <DetailItem icon={<Hash />} label="Trip Count" value={driver.tripsCount || 0} />
                         </div>
                         

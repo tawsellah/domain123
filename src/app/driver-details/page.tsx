@@ -75,7 +75,7 @@ const DriverCard = ({ driver, onApprove }: DriverCardProps) => (
         </div>
          <div className="flex items-center gap-3">
           <Wallet className="w-5 h-5 text-muted-foreground" />
-          <span>${driver.walletBalance?.toFixed(2) || '0.00'}</span>
+          <span>{driver.walletBalance?.toFixed(2) || '0.00'} JOD</span>
         </div>
           {driver.status && (
               <div className="flex items-center gap-3">

@@ -176,7 +176,7 @@ export default function WalletsPage() {
             toast({
                 variant: 'destructive',
                 title: 'Insufficient Balance',
-                description: `Cannot deduct $${amount.toFixed(2)} from a balance of $${wallet.walletBalance.toFixed(2)}.`,
+                description: `Cannot deduct ${amount.toFixed(2)} JOD from a balance of ${wallet.walletBalance.toFixed(2)} JOD.`,
             });
             return;
         }
@@ -187,7 +187,7 @@ export default function WalletsPage() {
             toast({
                 variant: 'destructive',
                 title: 'Insufficient Balance',
-                description: `Cannot transfer $${amount.toFixed(2)} from a balance of $${wallet.walletBalance.toFixed(2)}.`,
+                description: `Cannot transfer ${amount.toFixed(2)} JOD from a balance of ${wallet.walletBalance.toFixed(2)} JOD.`,
             });
             return;
         }
@@ -216,7 +216,7 @@ export default function WalletsPage() {
 
         toast({
             title: 'Success',
-            description: `Wallet updated successfully. New balance: $${newBalance.toFixed(2)}`,
+            description: `Wallet updated successfully. New balance: ${newBalance.toFixed(2)} JOD`,
         });
 
         // Update UI state
@@ -313,7 +313,7 @@ export default function WalletsPage() {
                     </CardHeader>
                     <CardContent>
                         <p className="text-sm text-muted-foreground">Current Balance</p>
-                        <p className="text-4xl font-bold">${searchResult.wallet.walletBalance.toFixed(2)}</p>
+                        <p className="text-4xl font-bold">{searchResult.wallet.walletBalance.toFixed(2)} JOD</p>
                          {searchResult.wallet.updatedAt && (
                             <p className="text-xs text-muted-foreground mt-2">
                                 Last Updated: {new Date(searchResult.wallet.updatedAt).toLocaleString()}
@@ -382,7 +382,7 @@ export default function WalletsPage() {
                                         </TableCell>
                                         <TableCell>{tx.description}</TableCell>
                                         <TableCell className={`text-right font-medium ${tx.type === 'trip_earning' || tx.type === 'charge' ? 'text-green-600' : 'text-red-600'}`}>
-                                           ${tx.amount.toFixed(2)}
+                                           {tx.amount.toFixed(2)} JOD
                                         </TableCell>
                                     </TableRow>
                                 ))}

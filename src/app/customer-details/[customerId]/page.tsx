@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -189,7 +190,7 @@ export default function CustomerDetailPage() {
                                             <TableCell>{trip.departureCityValue}</TableCell>
                                             <TableCell>{trip.arrivalCityValue}</TableCell>
                                             <TableCell>{trip.tripDateTime ? new Date(trip.tripDateTime).toLocaleString() : 'N/A'}</TableCell>
-                                            <TableCell>{trip.tripPrice ? `$${trip.tripPrice.toFixed(2)}` : 'N/A'}</TableCell>
+                                            <TableCell>{trip.tripPrice ? `${trip.tripPrice.toFixed(2)} JOD` : 'N/A'}</TableCell>
                                             <TableCell>
                                                 <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
                                                     trip.status === 'booked' ? 'bg-green-100 text-green-800' :
