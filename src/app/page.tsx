@@ -9,6 +9,7 @@ import {
   MenubarMenu,
   MenubarTrigger,
 } from "@/components/ui/menubar";
+import Link from "next/link";
 
 export default function Home() {
   return (
@@ -16,7 +17,9 @@ export default function Home() {
       <header className="flex items-center justify-center p-4 border-b">
         <Menubar className="border-none rounded-none">
           <MenubarMenu>
-            <MenubarTrigger className="text-base cursor-pointer">Drivers</MenubarTrigger>
+            <Link href="/driver-details" passHref>
+              <MenubarTrigger className="text-base cursor-pointer">Drivers</MenubarTrigger>
+            </Link>
           </MenubarMenu>
           <MenubarMenu>
             <MenubarTrigger className="text-base cursor-pointer">customers</MenubarTrigger>
