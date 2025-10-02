@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, query } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck } from 'lucide-react';
@@ -27,19 +27,33 @@ type Driver = {
 export default function DriverDetails() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchDrivers = async () => {
       try {
-        const usersCollection = collection(db, 'users');
-        const querySnapshot = await getDocs(usersCollection);
-        const driversData = querySnapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        } as Driver));
+        console.log("Fetching drivers from Firestore...");
+        const usersCollectionRef = collection(db, 'users');
+        const usersQuery = query(usersCollectionRef);
+        const querySnapshot = await getDocs(usersQuery);
+        
+        if (querySnapshot.empty) {
+          console.log("No documents found in 'users' collection.");
+        }
+
+        const driversData = querySnapshot.docs.map(doc => {
+          const data = doc.data();
+          console.log("Driver data:", data);
+          return {
+            id: doc.id,
+            ...data
+          } as Driver;
+        });
+
         setDrivers(driversData);
-      } catch (error) {
-        console.error("Error fetching drivers: ", error);
+      } catch (err: any) {
+        console.error("Error fetching drivers: ", err);
+        setError(err.message || "An unknown error occurred.");
       } finally {
         setLoading(false);
       }
@@ -73,6 +87,15 @@ export default function DriverDetails() {
           ))}
         </div>
       </div>
+    );
+  }
+
+  if (error) {
+    return (
+        <div className="container mx-auto p-4 text-center">
+            <h1 className="text-3xl font-bold mb-8 text-destructive">Error</h1>
+            <p className="text-destructive-foreground bg-destructive p-4 rounded-md">{error}</p>
+        </div>
     );
   }
 
