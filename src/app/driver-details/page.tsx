@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query } from 'firebase/firestore';
+import { ref, get } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck } from 'lucide-react';
@@ -32,25 +32,24 @@ export default function DriverDetails() {
   useEffect(() => {
     const fetchDrivers = async () => {
       try {
-        console.log("Fetching drivers from Firestore...");
-        const usersCollectionRef = collection(db, 'users');
-        const usersQuery = query(usersCollectionRef);
-        const querySnapshot = await getDocs(usersQuery);
+        console.log("Fetching drivers from Realtime Database...");
+        const usersRef = ref(db, 'users');
+        const snapshot = await get(usersRef);
         
-        if (querySnapshot.empty) {
-          console.log("No documents found in 'users' collection.");
+        if (snapshot.exists()) {
+          const usersData = snapshot.val();
+          console.log("Driver data:", usersData);
+          // Convert the users object into an array
+          const driversList = Object.keys(usersData).map(key => ({
+            id: key,
+            ...usersData[key]
+          }));
+          setDrivers(driversList);
+        } else {
+          console.log("No documents found in 'users' path.");
+          setDrivers([]);
         }
 
-        const driversData = querySnapshot.docs.map(doc => {
-          const data = doc.data();
-          console.log("Driver data:", data);
-          return {
-            id: doc.id,
-            ...data
-          } as Driver;
-        });
-
-        setDrivers(driversData);
       } catch (err: any) {
         console.error("Error fetching drivers: ", err);
         setError(err.message || "An unknown error occurred.");
