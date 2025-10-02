@@ -1,15 +1,15 @@
-
 'use client';
 
 import { useState } from 'react';
 import { walletDb } from '@/lib/firebase-wallets';
 import { db } from '@/lib/firebase';
-import { ref, get, query, orderByChild, equalTo } from 'firebase/database';
+import { ref, get } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Wallet, Search, User, Phone } from 'lucide-react';
+import { Wallet, Search, User } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 type WalletData = {
   walletBalance: number;
@@ -45,10 +45,9 @@ export default function WalletsPage() {
     setSearchResult(null);
 
     try {
-        // 1. Find driver by phone number in the primary driver database
+        // 1. Fetch all drivers from the primary database
         const driversRef = ref(db, 'users');
-        const driverQuery = query(driversRef, orderByChild('phone'), equalTo(searchTerm));
-        const driverSnapshot = await get(driverQuery);
+        const driverSnapshot = await get(driversRef);
 
         if (!driverSnapshot.exists()) {
             setNotFound(true);
@@ -56,38 +55,40 @@ export default function WalletsPage() {
             return;
         }
 
-        let driverData: DriverData | null = null;
-        driverSnapshot.forEach((childSnapshot) => {
-            // Get the first match
-            if(!driverData) {
-                const data = childSnapshot.val();
-                driverData = {
-                    id: childSnapshot.key,
-                    fullName: data.fullName,
-                    phone: data.phone,
+        const driversData = driverSnapshot.val();
+        let foundDriver: DriverData | null = null;
+        
+        // 2. Find the driver with the matching phone number on the client-side
+        for (const driverId in driversData) {
+            if (driversData[driverId].phone === searchTerm) {
+                foundDriver = {
+                    id: driverId,
+                    fullName: driversData[driverId].fullName,
+                    phone: driversData[driverId].phone,
                 };
+                break; // Stop searching once a match is found
             }
-        });
-
-        if (!driverData) {
+        }
+        
+        if (!foundDriver) {
              setNotFound(true);
              setLoading(false);
              return;
         }
 
-        // 2. Use the found driver ID to get wallet data from the wallet database
-        const walletRef = ref(walletDb, `wallets/${driverData.id}`);
+        // 3. Use the found driver ID to get wallet data from the wallet database
+        const walletRef = ref(walletDb, `wallets/${foundDriver.id}`);
         const walletSnapshot = await get(walletRef);
 
         if (!walletSnapshot.exists()) {
             // Found a driver but they don't have a wallet entry
              setSearchResult({
-                driver: driverData,
+                driver: foundDriver,
                 wallet: { walletBalance: 0 } // Assume 0 balance if no wallet
             });
         } else {
             setSearchResult({
-                driver: driverData,
+                driver: foundDriver,
                 wallet: walletSnapshot.val() as WalletData
             });
         }
