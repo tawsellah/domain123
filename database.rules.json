@@ -1,7 +1,6 @@
 {
   "rules": {
-    "users": {
-      ".indexOn": ["phone"]
-    }
+    ".read": true,
+    ".write": true
   }
 }
