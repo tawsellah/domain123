@@ -163,8 +163,13 @@ export default function DriverDetails() {
     }
   };
 
-  const activeDrivers = allDrivers.filter(driver => driver.status === 'active' && (driver.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) || driver.phone?.includes(searchTerm)));
-  const waitingListDrivers = allDrivers.filter(driver => driver.status !== 'active');
+  const filteredDrivers = allDrivers.filter(driver => 
+    driver.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    driver.phone?.includes(searchTerm)
+  );
+
+  const activeDrivers = filteredDrivers.filter(driver => driver.status === 'active');
+  const waitingListDrivers = filteredDrivers.filter(driver => driver.status !== 'active');
 
 
   if (loading) {
@@ -208,32 +213,37 @@ export default function DriverDetails() {
     <div className="container mx-auto p-4">
       <h1 className="text-3xl font-bold mb-8 text-center">Driver Details</h1>
       
+      <div className="mb-8 max-w-md mx-auto">
+          <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+          <Input
+              type="text"
+              placeholder="ابحث بواسطة رقم الهاتف أو الاسم..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 rounded-full border-2"
+          />
+          </div>
+      </div>
+
       <Tabs defaultValue="active-drivers" className="w-full">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="active-drivers">السائقون النشطون</TabsTrigger>
           <TabsTrigger value="waiting-list">لائحة الانتظار</TabsTrigger>
         </TabsList>
         <TabsContent value="active-drivers" className="mt-8">
-            <div className="mb-8 max-w-md mx-auto">
-                <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                    type="text"
-                    placeholder="ابحث بواسطة رقم الهاتف أو الاسم..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 rounded-full border-2"
-                />
-                </div>
-            </div>
-            {activeDrivers.length === 0 ? (
+            {activeDrivers.length === 0 && searchTerm ? (
+                <p className="text-center text-muted-foreground text-lg">لم يتم العثور على نتائج للبحث.</p>
+            ) : activeDrivers.length === 0 ? (
                 <p className="text-center text-muted-foreground text-lg">لا يوجد سائقين نشطين.</p>
             ) : (
                 <DriverList drivers={activeDrivers} />
             )}
         </TabsContent>
         <TabsContent value="waiting-list" className="mt-8">
-             {waitingListDrivers.length === 0 ? (
+             {waitingListDrivers.length === 0 && searchTerm ? (
+                 <p className="text-center text-muted-foreground text-lg">لم يتم العثور على نتائج للبحث.</p>
+             ) : waitingListDrivers.length === 0 ? (
                  <p className="text-center text-muted-foreground text-lg">لائحة الانتظار فارغة.</p>
             ) : (
                 <DriverList drivers={waitingListDrivers} onApprove={handleApproveDriver} />
