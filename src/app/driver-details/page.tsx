@@ -3,12 +3,13 @@
 
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { ref, get } from 'firebase/database';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { ref, get, update } from 'firebase/database';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Search, Clock } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from '@/components/ui/button';
 
 type Driver = {
   id: string;
@@ -27,8 +28,14 @@ type Driver = {
   status?: string;
 };
 
-const DriverCard = ({ driver }: { driver: Driver }) => (
-  <Card className="overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
+type DriverCardProps = {
+  driver: Driver;
+  onApprove?: (driverId: string) => void;
+};
+
+
+const DriverCard = ({ driver, onApprove }: DriverCardProps) => (
+  <Card className="overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
     <CardHeader className="bg-muted/30">
       <div className="flex items-center gap-4">
         <Avatar className="h-16 w-16 border-2 border-primary">
@@ -43,7 +50,7 @@ const DriverCard = ({ driver }: { driver: Driver }) => (
         </div>
       </div>
     </CardHeader>
-    <CardContent className="p-6 space-y-4 text-sm">
+    <CardContent className="p-6 space-y-4 text-sm flex-grow">
       <div className="flex items-center gap-3">
         <Mail className="w-5 h-5 text-muted-foreground" />
         <span>{driver.email || 'N/A'}</span>
@@ -71,14 +78,21 @@ const DriverCard = ({ driver }: { driver: Driver }) => (
         {driver.status && (
             <div className="flex items-center gap-3">
                 <Clock className="w-5 h-5 text-muted-foreground" />
-                <span className={`font-bold ${driver.status === 'active' ? 'text-green-600' : 'text-amber-600'}`}>{driver.status}</span>
+                <span className={`font-bold capitalize ${driver.status === 'active' ? 'text-green-600' : 'text-amber-600'}`}>{driver.status}</span>
             </div>
         )}
     </CardContent>
+    {onApprove && driver.status !== 'active' && (
+      <CardFooter className="p-4 bg-muted/30">
+        <Button onClick={() => onApprove(driver.id)} className="w-full">
+          قبول
+        </Button>
+      </CardFooter>
+    )}
   </Card>
 );
 
-const DriverList = ({ drivers }: { drivers: Driver[] }) => {
+const DriverList = ({ drivers, onApprove }: { drivers: Driver[], onApprove?: (driverId: string) => void }) => {
   if (drivers.length === 0) {
     return <p className="text-center text-muted-foreground text-lg">لم يتم العثور على سائقين.</p>;
   }
@@ -86,7 +100,7 @@ const DriverList = ({ drivers }: { drivers: Driver[] }) => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
       {drivers.map(driver => (
-        <DriverCard key={driver.id} driver={driver} />
+        <DriverCard key={driver.id} driver={driver} onApprove={onApprove} />
       ))}
     </div>
   );
@@ -129,8 +143,24 @@ export default function DriverDetails() {
 
     fetchDrivers();
   }, []);
+  
+  const handleApproveDriver = async (driverId: string) => {
+    try {
+      const driverRef = ref(db, `users/${driverId}`);
+      await update(driverRef, { status: 'active' });
+      
+      setAllDrivers(prevDrivers => 
+        prevDrivers.map(driver => 
+          driver.id === driverId ? { ...driver, status: 'active' } : driver
+        )
+      );
+    } catch (error) {
+      console.error("Error approving driver: ", error);
+      setError("Failed to approve driver. Please try again.");
+    }
+  };
 
-  const activeDrivers = allDrivers.filter(driver => driver.status === 'active' && driver.phone?.includes(searchTerm));
+  const activeDrivers = allDrivers.filter(driver => driver.status === 'active' && (driver.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) || driver.phone?.includes(searchTerm)));
   const waitingListDrivers = allDrivers.filter(driver => driver.status !== 'active');
 
 
@@ -186,24 +216,24 @@ export default function DriverDetails() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                 <Input
                     type="text"
-                    placeholder="ابحث بواسطة رقم الهاتف..."
+                    placeholder="ابحث بواسطة رقم الهاتف أو الاسم..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full pl-10 pr-4 py-2 rounded-full border-2"
                 />
                 </div>
             </div>
-            {allDrivers.length === 0 ? (
-                <p className="text-center text-muted-foreground text-lg">لا يوجد سائقين حاليا.</p>
+            {activeDrivers.length === 0 ? (
+                <p className="text-center text-muted-foreground text-lg">لا يوجد سائقين نشطين.</p>
             ) : (
                 <DriverList drivers={activeDrivers} />
             )}
         </TabsContent>
         <TabsContent value="waiting-list" className="mt-8">
-            {allDrivers.length === 0 ? (
-                 <p className="text-center text-muted-foreground text-lg">لا يوجد سائقين حاليا.</p>
+             {waitingListDrivers.length === 0 ? (
+                 <p className="text-center text-muted-foreground text-lg">لائحة الانتظار فارغة.</p>
             ) : (
-                <DriverList drivers={waitingListDrivers} />
+                <DriverList drivers={waitingListDrivers} onApprove={handleApproveDriver} />
             )}
         </TabsContent>
       </Tabs>
