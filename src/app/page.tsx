@@ -21,9 +21,6 @@ export default function Home() {
 
           <div className="flex flex-wrap justify-center gap-4">
             <Button className="h-auto px-10 py-3 rounded-full text-base font-medium shadow-sm hover:shadow-md transition-shadow">Search</Button>
-            <Button variant="secondary" className="h-auto px-10 py-3 rounded-full text-base font-medium shadow-sm hover:shadow-md transition-shadow">
-              I'm Feeling Lucky
-            </Button>
           </div>
         </div>
     </main>
