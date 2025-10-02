@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { customerDb } from '@/lib/firebase-customers';
 import { ref, get } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -24,6 +25,7 @@ type Trip = {
   arrivalCityValue?: string;
   departureCityValue?: string;
   bookedAt?: number;
+  driverId?: string;
   driverNameSnapshot?: string;
   paymentType?: string;
   status?: string;
@@ -197,7 +199,15 @@ export default function CustomerDetailPage() {
                                                     {trip.status}
                                                 </span>
                                             </TableCell>
-                                            <TableCell>{trip.driverNameSnapshot}</TableCell>
+                                            <TableCell>
+                                                {trip.driverId ? (
+                                                <Link href={`/driver-details/${trip.driverId}`} className="text-primary hover:underline">
+                                                    {trip.driverNameSnapshot}
+                                                </Link>
+                                                ) : (
+                                                    trip.driverNameSnapshot
+                                                )}
+                                            </TableCell>
                                             <TableCell>{trip.paymentType}</TableCell>
                                         </TableRow>
                                     ))}
