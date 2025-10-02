@@ -6,7 +6,7 @@ import { walletDb } from '@/lib/firebase-wallets';
 import { db } from '@/lib/firebase';
 import { ref, get } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Wallet, Search, User, Loader2 } from 'lucide-react';
+import { Wallet, Search, User, Loader2, PlusCircle, MinusCircle, Send } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -224,10 +224,22 @@ export default function WalletsPage() {
                             </p>
                         )}
                     </CardContent>
-                    <CardFooter>
+                    <CardFooter className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                         <Button className="w-full" variant="outline" onClick={() => handleViewTransactions(searchResult.driver.id)}>
                             <Wallet className="mr-2 h-4 w-4" />
-                            View Transactions
+                            Transactions
+                        </Button>
+                         <Button className="w-full" variant="outline">
+                            <PlusCircle className="mr-2 h-4 w-4 text-green-500" />
+                            Add
+                        </Button>
+                         <Button className="w-full" variant="outline">
+                            <MinusCircle className="mr-2 h-4 w-4 text-red-500" />
+                            Deduct
+                        </Button>
+                         <Button className="w-full" variant="outline">
+                            <Send className="mr-2 h-4 w-4" />
+                            Transfer
                         </Button>
                     </CardFooter>
                 </Card>
