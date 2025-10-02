@@ -1,52 +1,46 @@
 'use client';
 import {
     Menubar,
-    MenubarContent,
-    MenubarItem,
     MenubarMenu,
     MenubarTrigger,
   } from "@/components/ui/menubar";
 import Link from "next/link";
+import { usePathname } from 'next/navigation';
+import { cn } from "@/lib/utils";
+
+const navLinks = [
+    { href: "/driver-details", label: "Drivers" },
+    { href: "/customer-details", label: "Customers" },
+    { href: "/statistics", label: "Statistics" },
+    { href: "/wallets", label: "Wallets" },
+    { href: "/support", label: "Support" },
+    { href: "/pricing", label: "Pricing" },
+    { href: "/management", label: "Management" },
+]
   
 export default function Header() {
+    const pathname = usePathname();
+
     return (
         <header className="flex items-center justify-center p-4 border-b">
         <Menubar className="border-none rounded-none">
-          <MenubarMenu>
-            <Link href="/driver-details" passHref>
-              <MenubarTrigger className="text-base cursor-pointer">Drivers</MenubarTrigger>
-            </Link>
-          </MenubarMenu>
-          <MenubarMenu>
-            <Link href="/customer-details" passHref>
-              <MenubarTrigger className="text-base cursor-pointer">customers</MenubarTrigger>
-            </Link>
-          </MenubarMenu>
-          <MenubarMenu>
-            <Link href="/statistics" passHref>
-              <MenubarTrigger className="text-base cursor-pointer">statistics</MenubarTrigger>
-            </Link>
-          </MenubarMenu>
-          <MenubarMenu>
-            <Link href="/wallets" passHref>
-              <MenubarTrigger className="text-base cursor-pointer">Wallets</MenubarTrigger>
-            </Link>
-          </MenubarMenu>
-          <MenubarMenu>
-            <Link href="/support" passHref>
-              <MenubarTrigger className="text-base cursor-pointer">Support</MenubarTrigger>
-            </Link>
-          </MenubarMenu>
-          <MenubarMenu>
-            <Link href="/pricing" passHref>
-              <MenubarTrigger className="text-base cursor-pointer">Pricing</MenubarTrigger>
-            </Link>
-          </MenubarMenu>
-          <MenubarMenu>
-            <Link href="/management" passHref>
-              <MenubarTrigger className="text-base cursor-pointer">Management</MenubarTrigger>
-            </Link>
-          </MenubarMenu>
+            {navLinks.map((link) => {
+                const isActive = pathname.startsWith(link.href);
+                return (
+                    <MenubarMenu key={link.href}>
+                        <Link href={link.href} passHref>
+                        <MenubarTrigger 
+                            className={cn(
+                                "text-base cursor-pointer",
+                                isActive && "bg-accent text-accent-foreground"
+                            )}
+                        >
+                            {link.label}
+                        </MenubarTrigger>
+                        </Link>
+                    </MenubarMenu>
+                )
+            })}
         </Menubar>
       </header>
     )
