@@ -12,19 +12,18 @@ import { Trash2, PlusCircle, Save } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
-type Rule = {
+type Fee = {
   id: string;
-  variable: 'distance' | 'duration';
-  operator: 'greater_than' | 'less_than';
+  name: string;
+  type: 'fixed' | 'percentage';
   value: number;
-  rate: number;
 };
 
 type VehicleTier = {
   baseFare: number;
   distanceRate: number;
   durationRate: number;
-  rules: Rule[];
+  fees: Fee[];
 };
 
 type PricingConfig = {
@@ -36,7 +35,7 @@ const DEFAULT_PRICING: PricingConfig = {
     baseFare: 5,
     distanceRate: 1.5,
     durationRate: 0.5,
-    rules: [],
+    fees: [],
   },
 };
 
@@ -107,48 +106,47 @@ export default function PricingPage() {
     });
   };
 
-  const handleRuleChange = (vehicle: string, ruleId: string, field: keyof Rule, value: any) => {
+  const handleFeeChange = (vehicle: string, feeId: string, field: keyof Fee, value: any) => {
     setPricing((prev) => {
       if (!prev) return null;
       const vehicleTier = prev[vehicle];
-      const updatedRules = vehicleTier.rules.map((rule) => {
-        if (rule.id === ruleId) {
-          return { ...rule, [field]: field === 'variable' || field === 'operator' ? value : Number(value) };
+      const updatedFees = (vehicleTier.fees || []).map((fee) => {
+        if (fee.id === feeId) {
+          return { ...fee, [field]: field === 'type' || field === 'name' ? value : Number(value) };
         }
-        return rule;
+        return fee;
       });
       return {
         ...prev,
         [vehicle]: {
           ...vehicleTier,
-          rules: updatedRules,
+          fees: updatedFees,
         },
       };
     });
   };
 
-  const addRule = (vehicle: string) => {
+  const addFee = (vehicle: string) => {
     setPricing((prev) => {
       if (!prev) return null;
-      const newRule: Rule = {
+      const newFee: Fee = {
         id: `new_${Date.now()}`,
-        variable: 'distance',
-        operator: 'greater_than',
+        name: 'New Fee',
+        type: 'fixed',
         value: 0,
-        rate: 0,
       };
       const vehicleTier = prev[vehicle];
       return {
         ...prev,
         [vehicle]: {
           ...vehicleTier,
-          rules: [...(vehicleTier.rules || []), newRule],
+          fees: [...(vehicleTier.fees || []), newFee],
         },
       };
     });
   };
 
-  const removeRule = (vehicle: string, ruleId: string) => {
+  const removeFee = (vehicle: string, feeId: string) => {
     setPricing((prev) => {
       if (!prev) return null;
       const vehicleTier = prev[vehicle];
@@ -156,7 +154,7 @@ export default function PricingPage() {
         ...prev,
         [vehicle]: {
           ...vehicleTier,
-          rules: vehicleTier.rules.filter((rule) => rule.id !== ruleId),
+          fees: (vehicleTier.fees || []).filter((fee) => fee.id !== feeId),
         },
       };
     });
@@ -221,59 +219,54 @@ export default function PricingPage() {
                 </div>
 
                 <div>
-                  <h4 className="text-lg font-semibold mb-2">Dynamic Rules</h4>
+                  <h4 className="text-lg font-semibold mb-2">Additional Fees</h4>
                   <div className="space-y-4">
-                    {(tier.rules || []).map((rule, index) => (
-                      <div key={rule.id || index} className="grid grid-cols-1 md:grid-cols-6 gap-2 p-4 border rounded-lg">
-                        <span className="flex items-center text-sm font-medium md:col-span-1">If</span>
-                        <Select
-                            value={rule.variable}
-                            onValueChange={(value) => handleRuleChange(vehicle, rule.id, 'variable', value)}
-                        >
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="distance">Distance</SelectItem>
-                            <SelectItem value="duration">Duration</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Select
-                           value={rule.operator}
-                           onValueChange={(value) => handleRuleChange(vehicle, rule.id, 'operator', value)}
-                        >
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="greater_than">is greater than</SelectItem>
-                            <SelectItem value="less_than">is less than</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Input
-                          type="number"
-                          placeholder={rule.variable === 'distance' ? 'km' : 'min'}
-                          value={rule.value}
-                          onChange={(e) => handleRuleChange(vehicle, rule.id, 'value', e.target.value)}
-                        />
-                         <div className='flex items-center col-span-2 md:col-span-1'>
+                    {(tier.fees || []).map((fee, index) => (
+                      <div key={fee.id || index} className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 border rounded-lg items-end">
+                        <div className="md:col-span-1">
+                            <label className="text-sm font-medium">Fee Name</label>
                             <Input
-                            type="number"
-                            placeholder="Rate"
-                            value={rule.rate}
-                            onChange={(e) => handleRuleChange(vehicle, rule.id, 'rate', e.target.value)}
+                                type="text"
+                                placeholder="e.g., Airport Surcharge"
+                                value={fee.name}
+                                onChange={(e) => handleFeeChange(vehicle, fee.id, 'name', e.target.value)}
                             />
-                             <span className='text-sm text-muted-foreground ml-2'>/ {rule.variable === 'distance' ? 'km' : 'min'}</span>
-                         </div>
+                        </div>
+                         <div className="md:col-span-1">
+                            <label className="text-sm font-medium">Fee Type</label>
+                            <Select
+                                value={fee.type}
+                                onValueChange={(value) => handleFeeChange(vehicle, fee.id, 'type', value)}
+                            >
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="fixed">Fixed ($)</SelectItem>
+                                <SelectItem value="percentage">Percentage (%)</SelectItem>
+                            </SelectContent>
+                            </Select>
+                        </div>
+                         <div className="md:col-span-1">
+                           <label className="text-sm font-medium">Value</label>
+                           <Input
+                                type="number"
+                                placeholder={fee.type === 'fixed' ? '$ Amount' : '% Value'}
+                                value={fee.value}
+                                onChange={(e) => handleFeeChange(vehicle, fee.id, 'value', e.target.value)}
+                            />
+                        </div>
                         
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => removeRule(vehicle, rule.id)}
-                          className='md:col-start-6'
+                          onClick={() => removeFee(vehicle, fee.id)}
+                          className='self-center justify-self-end'
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>
                     ))}
-                    <Button variant="outline" onClick={() => addRule(vehicle)}>
-                      <PlusCircle className="mr-2 h-4 w-4" /> Add Rule
+                    <Button variant="outline" onClick={() => addFee(vehicle)} className="mt-4">
+                      <PlusCircle className="mr-2 h-4 w-4" /> Add Fee
                     </Button>
                   </div>
                 </div>
