@@ -4,12 +4,16 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
-import { ref, get } from 'firebase/database';
+import { ref, get, update } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Calendar, ArrowLeft, BadgeCheck, Clock, ShieldAlert } from 'lucide-react';
+import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Calendar, ArrowLeft, BadgeCheck, Clock, ShieldAlert, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
+import { EditDriverForm, DriverFormData } from '@/components/EditDriverForm';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
+
 
 type Driver = {
   id: string;
@@ -51,32 +55,55 @@ export default function DriverDetailPage() {
     const [driver, setDriver] = useState<Driver | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const params = useParams();
     const router = useRouter();
+    const { toast } = useToast();
     const driverId = params.driverId as string;
 
-    useEffect(() => {
+    const fetchDriver = async () => {
         if (!driverId) return;
-
-        const fetchDriver = async () => {
-            try {
-                const driverRef = ref(db, `users/${driverId}`);
-                const snapshot = await get(driverRef);
-                if (snapshot.exists()) {
-                    setDriver({ id: snapshot.key, ...snapshot.val() });
-                } else {
-                    setError('Driver not found.');
-                }
-            } catch (err: any) {
-                setError(err.message || 'Failed to fetch driver details.');
-                console.error(err);
-            } finally {
-                setLoading(false);
+        try {
+            const driverRef = ref(db, `users/${driverId}`);
+            const snapshot = await get(driverRef);
+            if (snapshot.exists()) {
+                setDriver({ id: snapshot.key, ...snapshot.val() });
+            } else {
+                setError('Driver not found.');
             }
-        };
+        } catch (err: any) {
+            setError(err.message || 'Failed to fetch driver details.');
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
 
+    useEffect(() => {
         fetchDriver();
     }, [driverId]);
+
+    const handleUpdateDriver = async (data: DriverFormData) => {
+        if (!driverId) return;
+        try {
+            const driverRef = ref(db, `users/${driverId}`);
+            await update(driverRef, data);
+            toast({
+                title: 'Success',
+                description: 'Driver details updated successfully.',
+            });
+            setIsEditDialogOpen(false);
+            await fetchDriver(); // Refetch data to show updates
+        } catch (err: any) {
+            console.error(err);
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: err.message || 'Failed to update driver details.',
+            });
+        }
+    };
+
 
     if (loading) {
         return (
@@ -171,9 +198,19 @@ export default function DriverDetailPage() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="self-center md:self-start">
-                                {/* Edit button will go here */}
-                            </div>
+                             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+                                <DialogTrigger asChild>
+                                    <Button variant="outline" size="lg">
+                                        <Pencil className="mr-2 h-4 w-4" /> تعديل
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent className="sm:max-w-[600px]">
+                                    <DialogHeader>
+                                        <DialogTitle>تعديل بيانات السائق</DialogTitle>
+                                    </DialogHeader>
+                                    {driver && <EditDriverForm driver={driver} onSubmit={handleUpdateDriver} />}
+                                </DialogContent>
+                            </Dialog>
                         </div>
                     </CardHeader>
                     <CardContent className="p-6 md:p-8">
