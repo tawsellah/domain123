@@ -37,7 +37,7 @@ export default function Home() {
             <MenubarTrigger className="text-base cursor-pointer">Pricing</MenubarTrigger>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger className="text-base cursor-pointer">management</MenubarTrigger>
+            <MenubarTrigger className="text-base cursor-pointer">Management</MenubarTrigger>
           </MenubarMenu>
         </Menubar>
       </header>
