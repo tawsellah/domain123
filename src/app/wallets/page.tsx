@@ -1,112 +1,200 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { walletDb } from '@/lib/firebase-wallets';
-import { ref, get } from 'firebase/database';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Wallet } from 'lucide-react';
+import { db } from '@/lib/firebase';
+import { ref, get, query, orderByChild, equalTo } from 'firebase/database';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Wallet, Search, User, Phone } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 
-// Assuming a structure for wallet data for demonstration
 type WalletData = {
-  id: string;
-  userId: string;
-  balance: number;
-  lastTransactionDate?: number;
+  walletBalance: number;
+  updatedAt?: number;
+};
+
+type DriverData = {
+    id: string;
+    fullName?: string;
+    phone?: string;
+};
+
+type SearchResult = {
+    driver: DriverData;
+    wallet: WalletData;
 };
 
 export default function WalletsPage() {
-  const [wallets, setWallets] = useState<WalletData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
-  useEffect(() => {
-    const fetchWallets = async () => {
-      try {
-        // Assuming wallet data is stored under a 'wallets' node
-        const walletsRef = ref(walletDb, 'wallets'); 
-        const snapshot = await get(walletsRef);
+  const handleSearch = async () => {
+    if (!searchTerm) {
+        setError("Please enter a phone number to search.");
+        return;
+    }
+    setLoading(true);
+    setError(null);
+    setNotFound(false);
+    setSearchResult(null);
 
-        if (snapshot.exists()) {
-          const walletsData = snapshot.val();
-          const walletsList: WalletData[] = Object.keys(walletsData).map(key => ({
-            id: key,
-            ...walletsData[key]
-          }));
-          setWallets(walletsList);
-        } else {
-          // If no data, set to empty array
-          setWallets([]); 
+    try {
+        // 1. Find driver by phone number in the primary driver database
+        const driversRef = ref(db, 'users');
+        const driverQuery = query(driversRef, orderByChild('phone'), equalTo(searchTerm));
+        const driverSnapshot = await get(driverQuery);
+
+        if (!driverSnapshot.exists()) {
+            setNotFound(true);
+            setLoading(false);
+            return;
         }
-      } catch (err: any) {
-        console.error("Error fetching wallets: ", err);
-        setError(err.message || "An unknown error occurred while fetching wallet data.");
-      } finally {
+
+        let driverData: DriverData | null = null;
+        driverSnapshot.forEach((childSnapshot) => {
+            // Get the first match
+            if(!driverData) {
+                const data = childSnapshot.val();
+                driverData = {
+                    id: childSnapshot.key,
+                    fullName: data.fullName,
+                    phone: data.phone,
+                };
+            }
+        });
+
+        if (!driverData) {
+             setNotFound(true);
+             setLoading(false);
+             return;
+        }
+
+        // 2. Use the found driver ID to get wallet data from the wallet database
+        const walletRef = ref(walletDb, `wallets/${driverData.id}`);
+        const walletSnapshot = await get(walletRef);
+
+        if (!walletSnapshot.exists()) {
+            // Found a driver but they don't have a wallet entry
+             setSearchResult({
+                driver: driverData,
+                wallet: { walletBalance: 0 } // Assume 0 balance if no wallet
+            });
+        } else {
+            setSearchResult({
+                driver: driverData,
+                wallet: walletSnapshot.val() as WalletData
+            });
+        }
+
+    } catch (err: any) {
+        console.error("Error searching for wallet:", err);
+        setError(err.message || "An unknown error occurred.");
+    } finally {
         setLoading(false);
-      }
-    };
-
-    fetchWallets();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="container mx-auto p-4">
-        <h1 className="text-3xl font-bold mb-8 text-center">Driver Wallets</h1>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[...Array(3)].map((_, i) => (
-            <Card key={i} className="animate-pulse">
-              <CardHeader>
-                <div className="h-8 w-3/4 bg-muted rounded"></div>
-                <div className="h-5 w-1/2 bg-muted rounded"></div>
-              </CardHeader>
-              <CardContent className="space-y-3 pt-6">
-                 <div className="h-6 w-1/3 bg-muted rounded"></div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-        <div className="container mx-auto p-4 text-center">
-            <h1 className="text-3xl font-bold mb-8 text-destructive">Error</h1>
-            <p className="text-destructive-foreground bg-destructive p-4 rounded-md">{error}</p>
-        </div>
-    );
-  }
+    }
+  };
+  
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      handleSearch();
+    }
+  };
 
   return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-8 text-center">Driver Wallets</h1>
-      
-      {wallets.length === 0 ? (
-        <p className="text-center text-muted-foreground text-lg">No wallet data found.</p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {wallets.map(wallet => (
-            <Card key={wallet.id}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    <Wallet/> Wallet
-                </CardTitle>
-                <CardDescription>User ID: {wallet.userId}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-3xl font-bold">${wallet.balance.toFixed(2)}</p>
-                {wallet.lastTransactionDate && (
-                    <p className="text-sm text-muted-foreground mt-2">
-                        Last activity: {new Date(wallet.lastTransactionDate).toLocaleDateString()}
-                    </p>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+    <div className="container mx-auto p-4 md:p-8">
+      <div className="max-w-xl mx-auto">
+        <h1 className="text-3xl font-bold mb-4 text-center">Driver Wallets</h1>
+        <p className="text-muted-foreground text-center mb-8">
+          Enter a driver's phone number to find their wallet information.
+        </p>
+        
+        <div className="flex w-full items-center space-x-2">
+            <div className="relative flex-grow">
+                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                    type="tel"
+                    placeholder="Search by phone number..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    className="w-full pl-10"
+                    disabled={loading}
+                />
+            </div>
+          <Button onClick={handleSearch} disabled={loading}>
+            {loading ? 'Searching...' : 'Search'}
+          </Button>
         </div>
-      )}
+
+        {error && (
+            <p className="text-destructive text-center mt-4">{error}</p>
+        )}
+        
+        <div className="mt-8">
+            {loading && (
+                <Card className="animate-pulse">
+                    <CardHeader>
+                        <div className="flex items-center gap-4">
+                           <Skeleton className="h-12 w-12 rounded-full" />
+                            <div className="space-y-2">
+                                <Skeleton className="h-6 w-40 rounded" />
+                                <Skeleton className="h-4 w-32 rounded" />
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                       <Skeleton className="h-10 w-28 rounded" />
+                    </CardContent>
+                    <CardFooter>
+                        <Skeleton className="h-10 w-full rounded" />
+                    </CardFooter>
+                </Card>
+            )}
+
+            {notFound && !loading && (
+                <p className="text-center text-muted-foreground text-lg py-8">
+                    No driver found with this phone number.
+                </p>
+            )}
+
+            {searchResult && !loading && (
+                <Card>
+                    <CardHeader>
+                        <div className="flex items-center gap-4">
+                             <Avatar className="h-12 w-12 border">
+                                <AvatarFallback><User /></AvatarFallback>
+                            </Avatar>
+                            <div>
+                                <CardTitle>{searchResult.driver.fullName}</CardTitle>
+                                <CardDescription>{searchResult.driver.phone}</CardDescription>
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-sm text-muted-foreground">Current Balance</p>
+                        <p className="text-4xl font-bold">${searchResult.wallet.walletBalance.toFixed(2)}</p>
+                         {searchResult.wallet.updatedAt && (
+                            <p className="text-xs text-muted-foreground mt-2">
+                                Last Updated: {new Date(searchResult.wallet.updatedAt).toLocaleString()}
+                            </p>
+                        )}
+                    </CardContent>
+                    <CardFooter>
+                        <Button className="w-full" variant="outline">
+                            <Wallet className="mr-2 h-4 w-4" />
+                            View Transactions
+                        </Button>
+                    </CardFooter>
+                </Card>
+            )}
+        </div>
+      </div>
     </div>
   );
 }
