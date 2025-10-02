@@ -10,10 +10,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Save } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 type CommissionTier = {
   commissionFixed: number;
+  commissionFixedEnabled: boolean;
   commissionPercentage: number;
+  commissionPercentageEnabled: boolean;
 };
 
 type PricingConfig = {
@@ -23,7 +27,9 @@ type PricingConfig = {
 const DEFAULT_PRICING: PricingConfig = {
   Sedan: {
     commissionFixed: 1,
+    commissionFixedEnabled: true,
     commissionPercentage: 15,
+    commissionPercentageEnabled: true,
   },
 };
 
@@ -44,7 +50,16 @@ export default function PricingPage() {
           // Check if data matches the new structure, otherwise use default
           const firstKey = Object.keys(data)[0];
           if (firstKey && 'commissionFixed' in data[firstKey] && 'commissionPercentage' in data[firstKey]) {
-            setPricing(data);
+            // Ensure boolean enabled flags exist
+            const sanitizedData = Object.keys(data).reduce((acc, key) => {
+              acc[key] = {
+                ...data[key],
+                commissionFixedEnabled: data[key].commissionFixedEnabled !== false, // default to true
+                commissionPercentageEnabled: data[key].commissionPercentageEnabled !== false, // default to true
+              };
+              return acc;
+            }, {} as PricingConfig);
+            setPricing(sanitizedData);
           } else {
              setPricing(DEFAULT_PRICING);
           }
@@ -88,7 +103,7 @@ export default function PricingPage() {
     }
   };
 
-  const handleInputChange = (vehicle: string, field: keyof CommissionTier, value: any) => {
+  const handleInputChange = (vehicle: string, field: keyof Omit<CommissionTier, 'commissionFixedEnabled' | 'commissionPercentageEnabled'>, value: any) => {
     setPricing((prev) => {
       if (!prev) return null;
       return {
@@ -100,6 +115,19 @@ export default function PricingPage() {
       };
     });
   };
+
+  const handleSwitchChange = (vehicle: string, field: 'commissionFixedEnabled' | 'commissionPercentageEnabled', checked: boolean) => {
+     setPricing((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        [vehicle]: {
+          ...prev[vehicle],
+          [field]: checked,
+        },
+      };
+    });
+  }
   
   if (loading) {
     return <div className="container mx-auto p-8"><Skeleton className="h-64 w-full" /></div>;
@@ -132,23 +160,41 @@ export default function PricingPage() {
                 <CardDescription>Set the commission parameters for {vehicle} vehicles.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-medium">Fixed Commission (JOD)</label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                        <Label htmlFor={`fixed-${vehicle}`}>Fixed Commission (JOD)</Label>
+                        <Switch
+                            id={`fixed-switch-${vehicle}`}
+                            checked={tier.commissionFixedEnabled}
+                            onCheckedChange={(checked) => handleSwitchChange(vehicle, 'commissionFixedEnabled', checked)}
+                        />
+                    </div>
                     <Input
+                      id={`fixed-${vehicle}`}
                       type="number"
                       value={tier.commissionFixed}
                       onChange={(e) => handleInputChange(vehicle, 'commissionFixed', e.target.value)}
                       placeholder="e.g., 1"
+                      disabled={!tier.commissionFixedEnabled}
                     />
                   </div>
-                  <div>
-                    <label className="text-sm font-medium">Percentage Commission (%)</label>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                        <Label htmlFor={`percentage-${vehicle}`}>Percentage Commission (%)</Label>
+                         <Switch
+                            id={`percentage-switch-${vehicle}`}
+                            checked={tier.commissionPercentageEnabled}
+                            onCheckedChange={(checked) => handleSwitchChange(vehicle, 'commissionPercentageEnabled', checked)}
+                        />
+                    </div>
                     <Input
+                      id={`percentage-${vehicle}`}
                       type="number"
                       value={tier.commissionPercentage}
                       onChange={(e) => handleInputChange(vehicle, 'commissionPercentage', e.target.value)}
-                       placeholder="e.g., 15"
+                      placeholder="e.g., 15"
+                      disabled={!tier.commissionPercentageEnabled}
                     />
                   </div>
                 </div>
@@ -160,4 +206,3 @@ export default function PricingPage() {
     </div>
   );
 }
-
