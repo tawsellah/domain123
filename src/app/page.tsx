@@ -2,10 +2,37 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
 import { Logo } from "@/components/logo";
+import {
+  Menubar,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarTrigger,
+} from "@/components/ui/menubar";
 
 export default function Home() {
   return (
-    <main className="flex items-center justify-center min-h-screen p-4 bg-background">
+    <div className="flex flex-col min-h-screen bg-background">
+      <header className="flex items-center justify-center p-4 border-b">
+        <Menubar className="border-none rounded-none">
+          <MenubarMenu>
+            <MenubarTrigger className="text-base cursor-pointer">Drivers</MenubarTrigger>
+          </MenubarMenu>
+          <MenubarMenu>
+            <MenubarTrigger className="text-base cursor-pointer">customers</MenubarTrigger>
+          </MenubarMenu>
+          <MenubarMenu>
+            <MenubarTrigger className="text-base cursor-pointer">statistics</MenubarTrigger>
+          </MenubarMenu>
+          <MenubarMenu>
+            <MenubarTrigger className="text-base cursor-pointer">Chargingcodes</MenubarTrigger>
+          </MenubarMenu>
+          <MenubarMenu>
+            <MenubarTrigger className="text-base cursor-pointer">Wallets</MenubarTrigger>
+          </MenubarMenu>
+        </Menubar>
+      </header>
+      <main className="flex items-center justify-center flex-grow p-4">
         <div className="flex flex-col items-center w-full max-w-2xl space-y-8">
           <Logo />
 
@@ -23,6 +50,7 @@ export default function Home() {
             <Button className="h-auto px-10 py-3 rounded-full text-base font-medium shadow-sm hover:shadow-md transition-shadow">Search</Button>
           </div>
         </div>
-    </main>
+      </main>
+    </div>
   );
 }
