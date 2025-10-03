@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
+import { customerDb } from '@/lib/firebase-customers';
 import { ref, get, set } from 'firebase/database';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,13 +37,19 @@ export default function Support() {
     const fetchContacts = async () => {
       setLoading(true);
       try {
-        const contactsRef = ref(db, 'supportContacts');
-        const snapshot = await get(contactsRef);
-        if (snapshot.exists()) {
-          setContacts(snapshot.val());
-        } else {
-          setContacts(DEFAULT_CONTACTS);
-        }
+        const driverRef = ref(db, 'driverWhatsApp');
+        const customerRef = ref(customerDb, 'customerWhatsApp');
+        
+        const [driverSnapshot, customerSnapshot] = await Promise.all([
+            get(driverRef),
+            get(customerRef)
+        ]);
+
+        const driverWhatsApp = driverSnapshot.exists() ? driverSnapshot.val() : '';
+        const customerWhatsApp = customerSnapshot.exists() ? customerSnapshot.val() : '';
+
+        setContacts({ driverWhatsApp, customerWhatsApp });
+
       } catch (error) {
         console.error('Error fetching support contacts:', error);
         toast({
@@ -62,8 +69,14 @@ export default function Support() {
     if (!contacts) return;
     setSaving(true);
     try {
-      const contactsRef = ref(db, 'supportContacts');
-      await set(contactsRef, contacts);
+      const driverRef = ref(db, 'driverWhatsApp');
+      const customerRef = ref(customerDb, 'customerWhatsApp');
+      
+      await Promise.all([
+        set(driverRef, contacts.driverWhatsApp),
+        set(customerRef, contacts.customerWhatsApp)
+      ]);
+
       toast({
         title: 'Success',
         description: 'Support contacts saved successfully.',
