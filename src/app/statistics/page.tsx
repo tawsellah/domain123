@@ -190,6 +190,13 @@ export default function Statistics() {
                                 <Label htmlFor="license-expiry">License Expiry Before</Label>
                                 <Input id="license-expiry" type="date" />
                             </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="wallet-balance">Wallet Balance (Range)</Label>
+                                <div className="flex items-center gap-2">
+                                    <Input id="wallet-balance-min" type="number" placeholder="Min" />
+                                    <Input id="wallet-balance-max" type="number" placeholder="Max" />
+                                </div>
+                            </div>
 
                              {/* Passenger Filters */}
                              <div className="space-y-2">
