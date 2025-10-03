@@ -1,8 +1,7 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
-import { alertsDb } from '@/lib/firebase-alerts';
-import { ref, get, set } from 'firebase/database';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -42,51 +41,25 @@ export default function AlertsPage() {
   const { toast } = useToast();
 
   useEffect(() => {
-    const fetchConfig = async () => {
-      setLoading(true);
-      try {
-        const configRef = ref(alertsDb, 'popup/config');
-        const snapshot = await get(configRef);
-        if (snapshot.exists()) {
-          setConfig(snapshot.val());
-        } else {
-          setConfig(DEFAULT_CONFIG);
-        }
-      } catch (error) {
-        console.error('Error fetching popup config:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Failed to fetch popup configuration.',
-        });
-        setConfig(DEFAULT_CONFIG);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchConfig();
-  }, [toast]);
+    // Simulate fetching data
+    setLoading(true);
+    setTimeout(() => {
+      setConfig(DEFAULT_CONFIG);
+      setLoading(false);
+    }, 1000);
+  }, []);
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!config) return;
     setSaving(true);
-    try {
-      const configRef = ref(alertsDb, 'popup/config');
-      await set(configRef, config);
+    // Simulate a save operation
+    setTimeout(() => {
+      setSaving(false);
       toast({
         title: 'Success',
-        description: 'Popup configuration saved successfully.',
+        description: 'Popup configuration saved successfully. (UI Only)',
       });
-    } catch (error) {
-      console.error('Error saving config:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to save popup configuration.',
-      });
-    } finally {
-      setSaving(false);
-    }
+    }, 1500);
   };
 
   const handleInputChange = (field: keyof PopupConfig, value: string | boolean) => {
