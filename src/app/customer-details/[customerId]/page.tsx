@@ -5,12 +5,15 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { customerDb } from '@/lib/firebase-customers';
-import { ref, get } from 'firebase/database';
+import { ref, get, update } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { User, Mail, Phone, Calendar, ArrowLeft, Hash } from 'lucide-react';
+import { User, Mail, Phone, Calendar, ArrowLeft, Hash, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
+import { EditCustomerForm, type CustomerFormData } from '@/components/EditCustomerForm';
 
 type Customer = {
   id: string;
@@ -49,47 +52,73 @@ export default function CustomerDetailPage() {
     const [trips, setTrips] = useState<Trip[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const params = useParams();
     const router = useRouter();
+    const { toast } = useToast();
     const customerId = params.customerId as string;
 
-    useEffect(() => {
-        const fetchCustomerDetails = async () => {
-            if (!customerId) return;
-            try {
-                const customerRef = ref(customerDb, `users/${customerId}`);
-                const tripsRef = ref(customerDb, `historytrips/${customerId}`);
+    const fetchCustomerDetails = async () => {
+        if (!customerId) return;
+        setLoading(true);
+        try {
+            const customerRef = ref(customerDb, `users/${customerId}`);
+            const tripsRef = ref(customerDb, `historytrips/${customerId}`);
 
-                const [customerSnapshot, tripsSnapshot] = await Promise.all([
-                    get(customerRef),
-                    get(tripsRef)
-                ]);
+            const [customerSnapshot, tripsSnapshot] = await Promise.all([
+                get(customerRef),
+                get(tripsRef)
+            ]);
 
-                if (customerSnapshot.exists()) {
-                    setCustomer({ id: customerSnapshot.key, ...customerSnapshot.val() });
-                } else {
-                    setError('Customer not found.');
-                }
-
-                if (tripsSnapshot.exists()) {
-                    const tripsData = tripsSnapshot.val();
-                    const tripsList: Trip[] = Object.keys(tripsData).map(key => ({
-                        id: key,
-                        ...tripsData[key]
-                    }));
-                    setTrips(tripsList);
-                }
-
-            } catch (err: any) {
-                setError(err.message || 'Failed to fetch customer details.');
-                console.error(err);
-            } finally {
-                setLoading(false);
+            if (customerSnapshot.exists()) {
+                setCustomer({ id: customerSnapshot.key, ...customerSnapshot.val() });
+            } else {
+                setError('Customer not found.');
             }
-        };
 
+            if (tripsSnapshot.exists()) {
+                const tripsData = tripsSnapshot.val();
+                const tripsList: Trip[] = Object.keys(tripsData).map(key => ({
+                    id: key,
+                    ...tripsData[key]
+                }));
+                setTrips(tripsList);
+            }
+
+        } catch (err: any) {
+            setError(err.message || 'Failed to fetch customer details.');
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
         fetchCustomerDetails();
     }, [customerId]);
+
+    const handleUpdateCustomer = async (data: CustomerFormData) => {
+        if (!customerId) return;
+        try {
+            const customerRef = ref(customerDb, `users/${customerId}`);
+            await update(customerRef, data);
+            
+            toast({
+                title: 'Success',
+                description: 'Customer details updated successfully.',
+            });
+            setIsEditDialogOpen(false);
+            await fetchCustomerDetails(); // Refetch data to show updates
+        } catch (err: any) {
+            console.error(err);
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: err.message || 'Failed to update customer details.',
+            });
+        }
+    };
+
 
     if (loading) {
         return (
@@ -146,7 +175,7 @@ export default function CustomerDetailPage() {
 
                 <Card className="overflow-hidden shadow-xl mb-8">
                     <CardHeader className="bg-background border-b p-6">
-                        <div className="flex flex-col md:flex-row items-center gap-6 text-center md:text-left">
+                        <div className="flex flex-col md:flex-row items-start gap-6 text-center md:text-left">
                              <Avatar className="h-24 w-24 border-4 border-primary shadow-md">
                                 <AvatarFallback><User size={48}/></AvatarFallback>
                             </Avatar>
@@ -154,6 +183,19 @@ export default function CustomerDetailPage() {
                                 <CardTitle className="text-3xl font-bold">{customer.fullName}</CardTitle>
                                 <CardDescription className="text-lg text-muted-foreground">{customer.email}</CardDescription>
                             </div>
+                            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+                                <DialogTrigger asChild>
+                                    <Button variant="outline" size="lg">
+                                        <Pencil className="mr-2 h-4 w-4" /> Edit
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent className="sm:max-w-[425px]">
+                                    <DialogHeader>
+                                        <DialogTitle>Edit Customer Details</DialogTitle>
+                                    </DialogHeader>
+                                    {customer && <EditCustomerForm customer={customer} onSubmit={handleUpdateCustomer} />}
+                                </DialogContent>
+                            </Dialog>
                         </div>
                     </CardHeader>
                     <CardContent className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
