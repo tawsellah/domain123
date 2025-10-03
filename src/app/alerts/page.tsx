@@ -8,10 +8,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Save, Eye, RefreshCw } from 'lucide-react';
+import { Save, Eye, RefreshCw, Calendar as CalendarIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 type PopupConfig = {
   enabled: boolean;
@@ -23,6 +27,8 @@ type PopupConfig = {
   ctaText: string;
   ctaLink: string;
   targetAudience: 'drivers' | 'customers' | 'both';
+  startDate: Date | null;
+  endDate: Date | null;
 };
 
 const DEFAULT_CONFIG: PopupConfig = {
@@ -35,6 +41,8 @@ const DEFAULT_CONFIG: PopupConfig = {
   ctaText: 'Update Now',
   ctaLink: 'https://example.com/update',
   targetAudience: 'both',
+  startDate: new Date(),
+  endDate: null,
 };
 
 export default function AlertsPage() {
@@ -65,7 +73,7 @@ export default function AlertsPage() {
     }, 1500);
   };
 
-  const handleInputChange = (field: keyof PopupConfig, value: string | boolean) => {
+  const handleInputChange = (field: keyof PopupConfig, value: string | boolean | Date | null) => {
     setConfig((prev) => (prev ? { ...prev, [field]: value } : null));
   };
 
@@ -143,6 +151,62 @@ export default function AlertsPage() {
                     checked={config.enabled}
                     onCheckedChange={(checked) => handleInputChange('enabled', checked)}
                 />
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <Label htmlFor="start-date">Start Date & Time</Label>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                        <Button
+                            variant={"outline"}
+                            className={cn(
+                            "w-full justify-start text-left font-normal",
+                            !config.startDate && "text-muted-foreground"
+                            )}
+                        >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {config.startDate ? format(config.startDate, "PPP") : <span>Pick a date</span>}
+                        </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                        <Calendar
+                            mode="single"
+                            selected={config.startDate ?? undefined}
+                            onSelect={(date) => handleInputChange('startDate', date ?? null)}
+                            initialFocus
+                        />
+                        </PopoverContent>
+                    </Popover>
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="end-date">End Date & Time</Label>
+                     <Popover>
+                        <PopoverTrigger asChild>
+                        <Button
+                            variant={"outline"}
+                            className={cn(
+                            "w-full justify-start text-left font-normal",
+                            !config.endDate && "text-muted-foreground"
+                            )}
+                        >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {config.endDate ? format(config.endDate, "PPP") : <span>Pick a date</span>}
+                        </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                        <Calendar
+                            mode="single"
+                            selected={config.endDate ?? undefined}
+                            onSelect={(date) => handleInputChange('endDate', date ?? null)}
+                            disabled={(date) =>
+                                config.startDate ? date < config.startDate : false
+                            }
+                            initialFocus
+                        />
+                        </PopoverContent>
+                    </Popover>
+                </div>
             </div>
 
             <div className="space-y-2">
