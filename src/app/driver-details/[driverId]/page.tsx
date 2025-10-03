@@ -15,6 +15,7 @@ import { EditDriverForm, DriverFormData } from '@/components/EditDriverForm';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { BlockDriverDialog } from '@/components/BlockDriverDialog';
 
 
 type Driver = {
@@ -59,6 +60,8 @@ export default function DriverDetailPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+    const [isBlockDialogOpen, setIsBlockDialogOpen] = useState(false);
+    const [blockDuration, setBlockDuration] = useState<'1d' | '3d' | '1w' | '1m' | 'permanent' | null>(null);
     const params = useParams();
     const router = useRouter();
     const { toast } = useToast();
@@ -137,13 +140,18 @@ export default function DriverDetailPage() {
         }
     };
 
-    const handleBlockDriver = async (duration: '1d' | '3d' | '1w' | '1m' | 'permanent') => {
-        if (!driverId) return;
+    const handleOpenBlockDialog = (duration: '1d' | '3d' | '1w' | '1m' | 'permanent') => {
+        setBlockDuration(duration);
+        setIsBlockDialogOpen(true);
+    };
+
+    const handleBlockDriver = async ({ reason }: { reason: string }) => {
+        if (!driverId || !blockDuration) return;
 
         let blockExpiresAt: number | null = null;
         const now = new Date();
 
-        switch(duration) {
+        switch(blockDuration) {
             case '1d': blockExpiresAt = now.setDate(now.getDate() + 1); break;
             case '3d': blockExpiresAt = now.setDate(now.getDate() + 3); break;
             case '1w': blockExpiresAt = now.setDate(now.getDate() + 7); break;
@@ -155,13 +163,15 @@ export default function DriverDetailPage() {
             const driverRef = ref(db, `users/${driverId}`);
             await update(driverRef, {
                 status: 'inactive',
-                blockReason: `Blocked for ${duration}`, // Generic reason for now
+                blockReason: reason,
                 blockExpiresAt: blockExpiresAt,
             });
             toast({
                 title: 'Driver Blocked',
                 description: `${driver?.fullName} has been blocked.`,
             });
+            setIsBlockDialogOpen(false);
+            setBlockDuration(null);
             await fetchDriver();
         } catch (err: any) {
             console.error('Error blocking driver: ', err);
@@ -319,11 +329,11 @@ export default function DriverDetailPage() {
                                         </Button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => handleBlockDriver('1d')}>Block for 1 Day</DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => handleBlockDriver('3d')}>Block for 3 Days</DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => handleBlockDriver('1w')}>Block for 1 Week</DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => handleBlockDriver('1m')}>Block for 1 Month</DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => handleBlockDriver('permanent')} className="text-destructive">Block Permanently</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleOpenBlockDialog('1d')}>Block for 1 Day</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleOpenBlockDialog('3d')}>Block for 3 Days</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleOpenBlockDialog('1w')}>Block for 1 Week</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleOpenBlockDialog('1m')}>Block for 1 Month</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleOpenBlockDialog('permanent')} className="text-destructive">Block Permanently</DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                                 )}
@@ -384,8 +394,18 @@ export default function DriverDetailPage() {
                     </CardContent>
                 </Card>
             </div>
+             {blockDuration && (
+                <BlockDriverDialog
+                    isOpen={isBlockDialogOpen}
+                    onClose={() => setIsBlockDialogOpen(false)}
+                    onSubmit={handleBlockDriver}
+                    duration={blockDuration}
+                />
+            )}
         </div>
     );
 }
+
+    
 
     
