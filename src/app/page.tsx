@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, User, Phone, Car, Calendar, Clock, MapPin, Hash, Sofa, XCircle, CheckCircle, Ban } from "lucide-react";
+import { Search, User, Phone, Car, Calendar, Clock, MapPin, Hash, Sofa, XCircle, CheckCircle, Ban, ArrowRight } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +26,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { AssignTripDialog } from "@/components/AssignTripDialog";
 
 
 type Passenger = {
@@ -77,6 +78,8 @@ const DetailItem = ({ icon, label, value, href }: { icon: React.ReactNode, label
 
 const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComplete: () => void; }) => {
     const { toast } = useToast();
+    const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
+    const [selectedPassenger, setSelectedPassenger] = useState<{ seat: string, passenger: Passenger } | null>(null);
 
     const handleCancelBooking = async (seat: string) => {
         try {
@@ -115,6 +118,22 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             console.error(`Failed to mark trip as ${newStatus}:`, error);
             toast({ variant: "destructive", title: "Error", description: `Could not mark trip as ${newStatus}.` });
         }
+    };
+    
+    const handleOpenAssignDialog = (pax: { seat: string } & Passenger) => {
+        setSelectedPassenger({ seat: pax.seat, passenger: pax });
+        setIsAssignDialogOpen(true);
+    };
+
+    const handleAssignTrip = async ({ newTripRefNumber }: { newTripRefNumber: string }) => {
+        // TODO: Implement the logic to assign the passenger to the new trip.
+        // This is a placeholder for now.
+        console.log(`Assigning passenger ${selectedPassenger?.passenger.fullName} to trip ${newTripRefNumber}`);
+        toast({
+            title: "Feature in progress",
+            description: `Would assign passenger to trip #${newTripRefNumber}. Full logic not yet implemented.`,
+        });
+        setIsAssignDialogOpen(false);
     };
 
     return (
@@ -167,28 +186,34 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                                         <DetailItem icon={<Phone/>} label="Phone" value={pax.phone} />
                                     </div>
                                     {trip.status === 'upcoming' && (
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                            <Button variant="outline" size="sm" className="bg-red-100 text-red-700 hover:bg-red-200">
-                                                <XCircle className="mr-2 h-4 w-4" />
-                                                Cancel Booking
-                                            </Button>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                <AlertDialogDescription>
-                                                    This will cancel the booking for {pax.fullName} on the {pax.seat.replace(/_/g, ' ')} seat. This action cannot be undone.
-                                                </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>Back</AlertDialogCancel>
-                                                <AlertDialogAction onClick={() => handleCancelBooking(pax.seat)} className="bg-destructive hover:bg-destructive/90">
-                                                    Confirm Cancellation
-                                                </AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
+                                    <div className="flex gap-2">
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="outline" size="sm" className="bg-red-100 text-red-700 hover:bg-red-200">
+                                                    <XCircle className="mr-2 h-4 w-4" />
+                                                    Cancel Booking
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This will cancel the booking for {pax.fullName} on the {pax.seat.replace(/_/g, ' ')} seat. This action cannot be undone.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Back</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleCancelBooking(pax.seat)} className="bg-destructive hover:bg-destructive/90">
+                                                        Confirm Cancellation
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                        <Button variant="outline" size="sm" onClick={() => handleOpenAssignDialog(pax)}>
+                                            <ArrowRight className="mr-2 h-4 w-4" />
+                                            Assign to Trip
+                                        </Button>
+                                    </div>
                                     )}
                                 </CardContent>
                              </Card>
@@ -255,6 +280,14 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                     </AlertDialogContent>
                 </AlertDialog>
             </CardFooter>
+        )}
+        {selectedPassenger && (
+            <AssignTripDialog
+                isOpen={isAssignDialogOpen}
+                onClose={() => setIsAssignDialogOpen(false)}
+                onSubmit={handleAssignTrip}
+                passengerName={selectedPassenger.passenger.fullName}
+            />
         )}
     </Card>
 )};
