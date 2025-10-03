@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Label } from "@/components/ui/label";
-import { DatePickerWithRange } from "@/components/DatePickerWithRange";
 import { DateRange } from "react-day-picker";
 import { tripsDb } from "@/lib/firebase-trips";
 import { db } from "@/lib/firebase";
@@ -19,6 +18,7 @@ import { ref, get } from "firebase/database";
 import { useToast } from "@/hooks/use-toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DatePickerWithRangeFilter } from "@/components/DatePickerWithRangeFilter";
 
 
 type FilterState = {
@@ -227,7 +227,7 @@ export default function Statistics() {
                                 {/* Trip Filters */}
                                 <div className="space-y-2">
                                     <Label>Date Range</Label>
-                                    <DatePickerWithRange onDateChange={(date) => handleFilterChange('dateRange', date)} />
+                                    <DatePickerWithRangeFilter onDateChange={(date) => handleFilterChange('dateRange', date)} />
                                 </div>
                             <div className="space-y-2">
                                     <Label htmlFor="start-point">Start Point</Label>
@@ -411,72 +411,3 @@ export default function Statistics() {
         </div>
     );
 }
-
-// Update DatePickerWithRange to accept an onDateChange callback
-const DatePickerWithRangeModified = ({
-  className,
-  onDateChange,
-}: React.HTMLAttributes<HTMLDivElement> & { onDateChange: (date: DateRange | undefined) => void }) => {
-  const [date, setDate] = useState<DateRange | undefined>({
-    from: undefined,
-    to: undefined,
-  });
-
-  const handleSelect = (selectedDate: DateRange | undefined) => {
-    setDate(selectedDate);
-    onDateChange(selectedDate);
-  }
-
-  return (
-    <div className={cn("grid gap-2", className)}>
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button
-            id="date"
-            variant={"outline"}
-            className={cn(
-              "w-full justify-start text-left font-normal",
-              !date && "text-muted-foreground"
-            )}
-          >
-            <CalendarIcon className="mr-2 h-4 w-4" />
-            {date?.from ? (
-              date.to ? (
-                <>
-                  {format(date.from, "LLL dd, y")} -{" "}
-                  {format(date.to, "LLL dd, y")}
-                </>
-              ) : (
-                format(date.from, "LLL dd, y")
-              )
-            ) : (
-              <span>Pick a date</span>
-            )}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
-          <Calendar
-            initialFocus
-            mode="range"
-            defaultMonth={date?.from}
-            selected={date}
-            onSelect={handleSelect}
-            numberOfMonths={2}
-          />
-        </PopoverContent>
-      </Popover>
-    </div>
-  )
-}
-// To avoid replacing the existing DatePickerWithRange, we need to modify it inside this file
-// or create a new component. For simplicity, I'm modifying the statistics page directly.
-// The original DatePickerWithRange.tsx will be left untouched.
-// We need to import Popover components and format from date-fns
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
-import { format } from "date-fns";
-import { Calendar as CalendarIcon } from "lucide-react";
-import { Calendar } from "@/components/ui/calendar";
-
-// Overwriting the import to use our local modified version
-(DatePickerWithRange as any) = DatePickerWithRangeModified;
