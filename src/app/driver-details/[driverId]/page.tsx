@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
+import { walletDb } from '@/lib/firebase-wallets';
 import { ref, get, update } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -63,11 +64,22 @@ export default function DriverDetailPage() {
 
     const fetchDriver = async () => {
         if (!driverId) return;
+        setLoading(true);
         try {
             const driverRef = ref(db, `users/${driverId}`);
-            const snapshot = await get(driverRef);
-            if (snapshot.exists()) {
-                setDriver({ id: snapshot.key, ...snapshot.val() });
+            const walletRef = ref(walletDb, `wallets/${driverId}`);
+
+            const [driverSnapshot, walletSnapshot] = await Promise.all([get(driverRef), get(walletRef)]);
+            
+            if (driverSnapshot.exists()) {
+                const driverData = driverSnapshot.val();
+                const walletData = walletSnapshot.exists() ? walletSnapshot.val() : { walletBalance: 0 };
+                
+                setDriver({ 
+                    id: driverSnapshot.key, 
+                    ...driverData,
+                    walletBalance: walletData.walletBalance
+                });
             } else {
                 setError('Driver not found.');
             }
@@ -86,8 +98,20 @@ export default function DriverDetailPage() {
     const handleUpdateDriver = async (data: DriverFormData) => {
         if (!driverId) return;
         try {
+            const { walletBalance, ...driverData } = data;
+
             const driverRef = ref(db, `users/${driverId}`);
-            await update(driverRef, data);
+            const walletRef = ref(walletDb, `wallets/${driverId}`);
+
+            const updatePromises = [];
+            updatePromises.push(update(driverRef, driverData));
+            
+            if(walletBalance !== undefined) {
+                updatePromises.push(update(walletRef, { walletBalance }));
+            }
+
+            await Promise.all(updatePromises);
+            
             toast({
                 title: 'Success',
                 description: 'Driver details updated successfully.',

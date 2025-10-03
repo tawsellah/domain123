@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/firebase';
+import { walletDb } from '@/lib/firebase-wallets';
 import { ref, get, update } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -119,31 +120,45 @@ export default function DriverDetails() {
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
-    const fetchDrivers = async () => {
-      try {
-        const usersRef = ref(db, 'users');
-        const snapshot = await get(usersRef);
-        
-        if (snapshot.exists()) {
-          const usersData = snapshot.val();
-          const driversList = Object.keys(usersData).map(key => ({
-            id: key,
-            ...usersData[key]
-          }));
-          setAllDrivers(driversList);
-        } else {
-          setAllDrivers([]);
-        }
+  const fetchDrivers = async () => {
+    setLoading(true);
+    try {
+      const usersRef = ref(db, 'users');
+      const walletsRef = ref(walletDb, 'wallets');
 
-      } catch (err: any) {
-        console.error("Error fetching drivers: ", err);
-        setError(err.message || "An unknown error occurred.");
-      } finally {
-        setLoading(false);
+      const [usersSnapshot, walletsSnapshot] = await Promise.all([get(usersRef), get(walletsRef)]);
+      
+      let driversList: Driver[] = [];
+      if (usersSnapshot.exists()) {
+        const usersData = usersSnapshot.val();
+        driversList = Object.keys(usersData).map(key => ({
+          id: key,
+          ...usersData[key]
+        }));
       }
-    };
 
+      const walletsData = walletsSnapshot.exists() ? walletsSnapshot.val() : {};
+
+      const mergedDrivers = driversList.map(driver => {
+        const wallet = walletsData[driver.id];
+        return {
+          ...driver,
+          walletBalance: wallet ? wallet.walletBalance : 0,
+        };
+      });
+
+      setAllDrivers(mergedDrivers);
+
+    } catch (err: any) {
+      console.error("Error fetching drivers: ", err);
+      setError(err.message || "An unknown error occurred.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  useEffect(() => {
     fetchDrivers();
   }, []);
   
