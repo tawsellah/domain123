@@ -1,23 +1,167 @@
 
-import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
+'use client';
+
+import { useState, useEffect } from 'react';
+import { db } from '@/lib/firebase';
+import { ref, get, set } from 'firebase/database';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Save, ArrowLeft, Phone } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
+import Link from 'next/link';
+
+type SupportContacts = {
+  driverWhatsApp: string;
+  customerWhatsApp: string;
+};
+
+const DEFAULT_CONTACTS: SupportContacts = {
+  driverWhatsApp: '',
+  customerWhatsApp: '',
+};
 
 export default function Support() {
-  return (
-    <div className="container mx-auto p-4">
-        <div className="flex justify-between items-center mb-8">
-            <h1 className="text-2xl font-bold">Support</h1>
-            <Button asChild variant="outline">
-                <Link href="/">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Home
-                </Link>
-            </Button>
+  const [contacts, setContacts] = useState<SupportContacts | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const fetchContacts = async () => {
+      setLoading(true);
+      try {
+        const contactsRef = ref(db, 'supportContacts');
+        const snapshot = await get(contactsRef);
+        if (snapshot.exists()) {
+          setContacts(snapshot.val());
+        } else {
+          setContacts(DEFAULT_CONTACTS);
+        }
+      } catch (error) {
+        console.error('Error fetching support contacts:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Failed to fetch support contacts.',
+        });
+        setContacts(DEFAULT_CONTACTS);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchContacts();
+  }, [toast]);
+
+  const handleSave = async () => {
+    if (!contacts) return;
+    setSaving(true);
+    try {
+      const contactsRef = ref(db, 'supportContacts');
+      await set(contactsRef, contacts);
+      toast({
+        title: 'Success',
+        description: 'Support contacts saved successfully.',
+      });
+    } catch (error) {
+      console.error('Error saving support contacts:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to save support contacts.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleInputChange = (field: keyof SupportContacts, value: string) => {
+    setContacts((prev) => (prev ? { ...prev, [field]: value } : null));
+  };
+
+  if (loading || !contacts) {
+    return (
+      <div className="container mx-auto p-8 space-y-8">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-10 w-64" />
+          <div className="flex gap-2">
+            <Skeleton className="h-10 w-24" />
+            <Skeleton className="h-10 w-40" />
+          </div>
         </div>
-      {/* Add support content here */}
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-full mt-2" />
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto p-4 md:p-8">
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <h1 className="text-3xl font-bold">Support Management</h1>
+          <p className="text-muted-foreground">Manage WhatsApp support numbers for drivers and customers.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <Link href="/">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to Home
+            </Link>
+          </Button>
+          <Button onClick={handleSave} disabled={saving}>
+            <Save className="mr-2 h-4 w-4" />
+            {saving ? 'Saving...' : 'Save Contacts'}
+          </Button>
+        </div>
+      </div>
+
+      <Card className="max-w-2xl mx-auto">
+        <CardHeader>
+          <CardTitle>WhatsApp Support Numbers</CardTitle>
+          <CardDescription>Update the contact numbers that will be shown to users in the app.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="driver-whatsapp" className="text-base">Driver WhatsApp Number</Label>
+             <div className="relative flex items-center">
+                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                id="driver-whatsapp"
+                type="tel"
+                value={contacts.driverWhatsApp}
+                onChange={(e) => handleInputChange('driverWhatsApp', e.target.value)}
+                placeholder="+962 7..."
+                className="pl-10"
+                />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="customer-whatsapp" className="text-base">Customer WhatsApp Number</Label>
+            <div className="relative flex items-center">
+                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                id="customer-whatsapp"
+                type="tel"
+                value={contacts.customerWhatsApp}
+                onChange={(e) => handleInputChange('customerWhatsApp', e.target.value)}
+                placeholder="+962 7..."
+                 className="pl-10"
+                />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
-
-    
