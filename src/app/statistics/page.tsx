@@ -182,6 +182,10 @@ export default function Statistics() {
                                     </SelectContent>
                                 </Select>
                             </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="trips-count">Number of Trips</Label>
+                                <Input id="trips-count" type="number" placeholder="e.g., 50" />
+                            </div>
                              <div className="space-y-2">
                                 <Label htmlFor="license-expiry">License Expiry Before</Label>
                                 <Input id="license-expiry" type="date" />
