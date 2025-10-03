@@ -179,12 +179,16 @@ export default function CustomerDetailsPage() {
           </div>
       </div>
 
-      {filteredCustomers.length === 0 && searchTerm ? (
-          <p className="text-center text-muted-foreground text-lg">No search results found.</p>
-      ) : filteredCustomers.length === 0 ? (
-          <p className="text-center text-muted-foreground text-lg">No customers yet.</p>
-      ) : (
+      {searchTerm ? (
+        filteredCustomers.length > 0 ? (
           <CustomerList customers={filteredCustomers} />
+        ) : (
+          <p className="text-center text-muted-foreground text-lg">No search results found.</p>
+        )
+      ) : (
+        <p className="text-center text-muted-foreground text-lg pt-8">
+          Enter a name or phone number to search for customers.
+        </p>
       )}
     </div>
   );
