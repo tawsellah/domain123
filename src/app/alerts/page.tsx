@@ -16,19 +16,22 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { db } from '@/lib/firebase';
+import { customerDb } from '@/lib/firebase-customers';
+import { ref, get, set } from 'firebase/database';
 
 type PopupConfig = {
   enabled: boolean;
   isModal: boolean;
   showCloseButton: boolean;
-  icon: string; // For now, just a string name from lucide-react
+  icon: string;
   title: string;
   bodyText: string;
   ctaText: string;
   ctaLink: string;
   targetAudience: 'drivers' | 'customers' | 'both';
-  startDate: Date | null;
-  endDate: Date | null;
+  startDate: number | null; // Storing as timestamp
+  endDate: number | null; // Storing as timestamp
 };
 
 const DEFAULT_CONFIG: PopupConfig = {
@@ -41,7 +44,7 @@ const DEFAULT_CONFIG: PopupConfig = {
   ctaText: 'Update Now',
   ctaLink: 'https://example.com/update',
   targetAudience: 'both',
-  startDate: new Date(),
+  startDate: new Date().getTime(),
   endDate: null,
 };
 
@@ -52,35 +55,95 @@ export default function AlertsPage() {
   const { toast } = useToast();
 
   useEffect(() => {
-    // Simulate fetching data
-    setLoading(true);
-    setTimeout(() => {
-      setConfig(DEFAULT_CONFIG);
-      setLoading(false);
-    }, 1000);
-  }, []);
+    const fetchConfig = async () => {
+        setLoading(true);
+        try {
+            // Fetch from one source of truth, e.g., the driver DB
+            const alertRef = ref(db, 'Alerts');
+            const snapshot = await get(alertRef);
+            if (snapshot.exists()) {
+                setConfig(snapshot.val());
+            } else {
+                setConfig(DEFAULT_CONFIG);
+            }
+        } catch (err) {
+            console.error("Error fetching alert config:", err);
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Failed to fetch alert configuration.',
+            });
+            setConfig(DEFAULT_CONFIG);
+        } finally {
+            setLoading(false);
+        }
+    };
+    fetchConfig();
+  }, [toast]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!config) return;
     setSaving(true);
-    // Simulate a save operation
-    setTimeout(() => {
-      setSaving(false);
+    
+    try {
+      const driverAlertRef = ref(db, 'Alerts');
+      const customerAlertRef = ref(customerDb, 'Alerts');
+      
+      const audience = config.targetAudience;
+
+      // Create a promise array to hold all database operations
+      const promises: Promise<void>[] = [];
+      
+      if (audience === 'drivers' || audience === 'both') {
+          promises.push(set(driverAlertRef, config));
+      }
+      if (audience === 'customers' || audience === 'both') {
+          promises.push(set(customerAlertRef, config));
+      }
+
+      // If audience is neither, maybe clear them? For now, we just save based on selection.
+      if (audience === 'drivers') {
+          promises.push(set(customerAlertRef, null)); // Or set enabled to false
+      } else if (audience === 'customers') {
+          promises.push(set(driverAlertRef, null)); // Or set enabled to false
+      }
+
+      await Promise.all(promises);
+
       toast({
         title: 'Success',
-        description: 'Popup configuration saved successfully. (UI Only)',
+        description: 'Popup configuration saved successfully.',
       });
-    }, 1500);
+
+    } catch (err: any) {
+        console.error("Error saving alert config:", err);
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: err.message || 'Failed to save configuration.',
+        });
+    } finally {
+        setSaving(false);
+    }
   };
 
   const handleInputChange = (field: keyof PopupConfig, value: string | boolean | Date | null) => {
-    setConfig((prev) => (prev ? { ...prev, [field]: value } : null));
+    let finalValue = value;
+    if (value instanceof Date) {
+        finalValue = value.getTime();
+    } else if (value === null && (field === 'startDate' || field === 'endDate')) {
+        finalValue = null;
+    }
+    setConfig((prev) => (prev ? { ...prev, [field]: finalValue } : null));
   };
 
   const handleAudienceChange = (value: string) => {
     setConfig((prev) => (prev ? { ...prev, targetAudience: value as PopupConfig['targetAudience'] } : null));
   };
   
+  const selectedStartDate = config?.startDate ? new Date(config.startDate) : null;
+  const selectedEndDate = config?.endDate ? new Date(config.endDate) : null;
+
   if (loading || !config) {
     return (
         <div className="container mx-auto p-8 space-y-8">
@@ -162,17 +225,17 @@ export default function AlertsPage() {
                             variant={"outline"}
                             className={cn(
                             "w-full justify-start text-left font-normal",
-                            !config.startDate && "text-muted-foreground"
+                            !selectedStartDate && "text-muted-foreground"
                             )}
                         >
                             <CalendarIcon className="mr-2 h-4 w-4" />
-                            {config.startDate ? format(config.startDate, "PPP") : <span>Pick a date</span>}
+                            {selectedStartDate ? format(selectedStartDate, "PPP") : <span>Pick a date</span>}
                         </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0">
                         <Calendar
                             mode="single"
-                            selected={config.startDate ?? undefined}
+                            selected={selectedStartDate ?? undefined}
                             onSelect={(date) => handleInputChange('startDate', date ?? null)}
                             initialFocus
                         />
@@ -187,20 +250,20 @@ export default function AlertsPage() {
                             variant={"outline"}
                             className={cn(
                             "w-full justify-start text-left font-normal",
-                            !config.endDate && "text-muted-foreground"
+                            !selectedEndDate && "text-muted-foreground"
                             )}
                         >
                             <CalendarIcon className="mr-2 h-4 w-4" />
-                            {config.endDate ? format(config.endDate, "PPP") : <span>Pick a date</span>}
+                            {selectedEndDate ? format(selectedEndDate, "PPP") : <span>Pick a date</span>}
                         </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0">
                         <Calendar
                             mode="single"
-                            selected={config.endDate ?? undefined}
+                            selected={selectedEndDate ?? undefined}
                             onSelect={(date) => handleInputChange('endDate', date ?? null)}
                             disabled={(date) =>
-                                config.startDate ? date < config.startDate : false
+                                selectedStartDate ? date < selectedStartDate : false
                             }
                             initialFocus
                         />
