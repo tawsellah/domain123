@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Save, Eye, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 type PopupConfig = {
   enabled: boolean;
@@ -21,6 +22,7 @@ type PopupConfig = {
   bodyText: string;
   ctaText: string;
   ctaLink: string;
+  targetAudience: 'drivers' | 'customers' | 'both';
 };
 
 const DEFAULT_CONFIG: PopupConfig = {
@@ -32,6 +34,7 @@ const DEFAULT_CONFIG: PopupConfig = {
   bodyText: 'A new version of the app is available. Please update to get the latest features and bug fixes. Version: 2.0.0',
   ctaText: 'Update Now',
   ctaLink: 'https://example.com/update',
+  targetAudience: 'both',
 };
 
 export default function AlertsPage() {
@@ -64,6 +67,10 @@ export default function AlertsPage() {
 
   const handleInputChange = (field: keyof PopupConfig, value: string | boolean) => {
     setConfig((prev) => (prev ? { ...prev, [field]: value } : null));
+  };
+
+  const handleAudienceChange = (value: string) => {
+    setConfig((prev) => (prev ? { ...prev, targetAudience: value as PopupConfig['targetAudience'] } : null));
   };
   
   if (loading || !config) {
@@ -115,6 +122,17 @@ export default function AlertsPage() {
             <CardDescription>Customize the content and behavior of the popup.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            <div className="space-y-2">
+                <Label>Target Audience</Label>
+                 <Tabs value={config.targetAudience} onValueChange={handleAudienceChange} className="w-full">
+                    <TabsList className="grid w-full grid-cols-3">
+                        <TabsTrigger value="drivers">Drivers</TabsTrigger>
+                        <TabsTrigger value="customers">Customers</TabsTrigger>
+                        <TabsTrigger value="both">Both</TabsTrigger>
+                    </TabsList>
+                </Tabs>
+            </div>
+
             <div className="flex items-center justify-between rounded-lg border p-4">
                 <div>
                     <Label htmlFor="popup-enabled" className="font-bold">Enable Popup</Label>
