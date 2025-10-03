@@ -10,243 +10,473 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Label } from "@/components/ui/label";
 import { DatePickerWithRange } from "@/components/DatePickerWithRange";
+import { DateRange } from "react-day-picker";
 import { tripsDb } from "@/lib/firebase-trips";
+import { db } from "@/lib/firebase";
+import { customerDb } from "@/lib/firebase-customers";
+import { walletDb } from "@/lib/firebase-wallets";
 import { ref, get } from "firebase/database";
+import { useToast } from "@/hooks/use-toast";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
 
+
+type FilterState = {
+    dateRange?: DateRange;
+    startPoint?: string;
+    destination?: string;
+    meetingPoint?: string;
+    pricePerPassenger?: number;
+    availableSeats?: number;
+    paymentMethod?: string;
+    bookedSeat?: string;
+    vehicleType?: string;
+    vehicleColor?: string;
+    vehicleYear?: number;
+    rating?: number;
+    tripsCount?: number;
+    licenseExpiry?: string;
+    walletBalanceMin?: number;
+    walletBalanceMax?: number;
+    gender?: string;
+    statusCompleted?: boolean;
+    statusCancelled?: boolean;
+    statusTransferred?: boolean;
+};
 
 export default function Statistics() {
-  const [filters, setFilters] = useState({});
-  const [startPoints, setStartPoints] = useState<string[]>([]);
-  const [destinations, setDestinations] = useState<string[]>([]);
-  const [loadingLocations, setLoadingLocations] = useState(true);
+    const [filters, setFilters] = useState<FilterState>({});
+    const [startPoints, setStartPoints] = useState<string[]>([]);
+    const [destinations, setDestinations] = useState<string[]>([]);
+    const [loadingLocations, setLoadingLocations] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [results, setResults] = useState<any[]>([]);
+    const { toast } = useToast();
 
-  useEffect(() => {
-    const fetchLocations = async () => {
-      setLoadingLocations(true);
-      try {
-        const [currentTripsSnap, finishedTripsSnap] = await Promise.all([
-          get(ref(tripsDb, 'currentTrips')),
-          get(ref(tripsDb, 'finishedTrips')),
-        ]);
+    useEffect(() => {
+        const fetchLocations = async () => {
+        setLoadingLocations(true);
+        try {
+            const [currentTripsSnap, finishedTripsSnap] = await Promise.all([
+            get(ref(tripsDb, 'currentTrips')),
+            get(ref(tripsDb, 'finishedTrips')),
+            ]);
 
-        const allTrips = { 
-            ...(currentTripsSnap.exists() ? currentTripsSnap.val() : {}),
-            ...(finishedTripsSnap.exists() ? finishedTripsSnap.val() : {})
+            const allTrips = { 
+                ...(currentTripsSnap.exists() ? currentTripsSnap.val() : {}),
+                ...(finishedTripsSnap.exists() ? finishedTripsSnap.val() : {})
+            };
+
+            const uniqueStartPoints = new Set<string>();
+            const uniqueDestinations = new Set<string>();
+
+            for (const tripId in allTrips) {
+            const trip = allTrips[tripId];
+            if (trip.startPoint) uniqueStartPoints.add(trip.startPoint);
+            if (trip.destination) uniqueDestinations.add(trip.destination);
+            }
+
+            setStartPoints(Array.from(uniqueStartPoints).sort());
+            setDestinations(Array.from(uniqueDestinations).sort());
+
+        } catch (error) {
+            console.error("Failed to fetch trip locations:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to fetch locations.'});
+        } finally {
+            setLoadingLocations(false);
+        }
         };
 
-        const uniqueStartPoints = new Set<string>();
-        const uniqueDestinations = new Set<string>();
+        fetchLocations();
+    }, [toast]);
 
-        for (const tripId in allTrips) {
-          const trip = allTrips[tripId];
-          if (trip.startPoint) uniqueStartPoints.add(trip.startPoint);
-          if (trip.destination) uniqueDestinations.add(trip.destination);
-        }
-
-        setStartPoints(Array.from(uniqueStartPoints).sort());
-        setDestinations(Array.from(uniqueDestinations).sort());
-
-      } catch (error) {
-        console.error("Failed to fetch trip locations:", error);
-      } finally {
-        setLoadingLocations(false);
-      }
+    const handleFilterChange = (key: keyof FilterState, value: any) => {
+        setFilters(prev => ({ ...prev, [key]: value }));
     };
 
-    fetchLocations();
-  }, []);
+    const handleApplyFilters = async () => {
+        setLoading(true);
+        setResults([]);
+        try {
+            const [driversSnap, customersSnap, walletsSnap, currentTripsSnap, finishedTripsSnap] = await Promise.all([
+                get(ref(db, 'users')),
+                get(ref(customerDb, 'users')),
+                get(ref(walletDb, 'wallets')),
+                get(ref(tripsDb, 'currentTrips')),
+                get(ref(tripsDb, 'finishedTrips')),
+            ]);
 
-  const handleResetFilters = () => {
-    setFilters({});
-    // You might need to reset individual input states if they are not controlled by the `filters` state directly.
-  };
+            const drivers = driversSnap.exists() ? driversSnap.val() : {};
+            const customers = customersSnap.exists() ? customersSnap.val() : {};
+            const wallets = walletsSnap.exists() ? walletsSnap.val() : {};
+            const allTrips = { 
+                ...(currentTripsSnap.exists() ? currentTripsSnap.val() : {}),
+                ...(finishedTripsSnap.exists() ? finishedTripsSnap.val() : {})
+            };
+
+            const enrichedTrips = Object.entries(allTrips).map(([tripId, trip]: [string, any]) => {
+                const driver = drivers[trip.driverId] || {};
+                const wallet = wallets[trip.driverId] || { walletBalance: 0 };
+                const passengers = Object.values(trip.offeredSeatsConfig || {})
+                    .filter((p): p is object => typeof p === 'object' && p !== null)
+                    .map((p: any) => ({
+                        ...p,
+                        details: customers[p.userId] || {}
+                    }));
+                
+                return {
+                    ...trip,
+                    id: tripId,
+                    driver: { ...driver, walletBalance: wallet.walletBalance },
+                    passengers,
+                };
+            });
+
+            const filteredResults = enrichedTrips.filter(trip => {
+                // DATE RANGE
+                if (filters.dateRange?.from && new Date(trip.dateTime) < filters.dateRange.from) return false;
+                if (filters.dateRange?.to && new Date(trip.dateTime) > filters.dateRange.to) return false;
+                
+                // TRIP FILTERS
+                if (filters.startPoint && trip.startPoint !== filters.startPoint) return false;
+                if (filters.destination && trip.destination !== filters.destination) return false;
+                if (filters.meetingPoint && !trip.meetingPoint?.toLowerCase().includes(filters.meetingPoint.toLowerCase())) return false;
+                if (filters.pricePerPassenger && trip.pricePerPassenger !== filters.pricePerPassenger) return false;
+                if (filters.availableSeats !== undefined) {
+                    const available = Object.values(trip.offeredSeatsConfig).filter(s => s === true).length;
+                    if(available !== filters.availableSeats) return false;
+                }
+                
+                // DRIVER FILTERS
+                if (filters.vehicleType && !trip.driver.vehicleType?.toLowerCase().includes(filters.vehicleType.toLowerCase())) return false;
+                if (filters.vehicleColor && !trip.driver.vehicleColor?.toLowerCase().includes(filters.vehicleColor.toLowerCase())) return false;
+                if (filters.vehicleYear && trip.driver.vehicleYear != filters.vehicleYear) return false;
+                if (filters.rating && trip.driver.rating < filters.rating) return false;
+                if (filters.tripsCount && trip.driver.tripsCount < filters.tripsCount) return false;
+                if (filters.licenseExpiry && trip.driver.licenseExpiry && new Date(trip.driver.licenseExpiry) < new Date(filters.licenseExpiry)) return false;
+                if (filters.walletBalanceMin !== undefined && trip.driver.walletBalance < filters.walletBalanceMin) return false;
+                if (filters.walletBalanceMax !== undefined && trip.driver.walletBalance > filters.walletBalanceMax) return false;
+
+                // PASSENGER & STATUS FILTERS (can match ANY passenger)
+                let passengerMatch = true;
+                if (filters.paymentMethod || filters.bookedSeat || filters.gender) {
+                    passengerMatch = trip.passengers.some((p: any) => {
+                         if (filters.paymentMethod && p.paymentType !== filters.paymentMethod) return false;
+                         if (filters.gender && p.gender !== filters.gender) return false;
+                         return true;
+                    });
+                }
+                if (!passengerMatch) return false;
+                
+                if (filters.bookedSeat && !trip.passengers.some((p:any) => p.seat === filters.bookedSeat)) return false;
+
+
+                // TRIP STATUS
+                const statusFilters = [];
+                if (filters.statusCompleted) statusFilters.push('completed');
+                if (filters.statusCancelled) statusFilters.push('cancelled', 'system-cancelled');
+                if (filters.statusTransferred) statusFilters.push('transferred'); // Assuming 'transferred' is a status
+                
+                if (statusFilters.length > 0 && !statusFilters.includes(trip.status)) {
+                    return false;
+                }
+
+                return true;
+            });
+            
+            setResults(filteredResults);
+            toast({ title: 'Success', description: `Found ${filteredResults.length} matching records.` });
+
+        } catch (error: any) {
+             console.error("Failed to apply filters:", error);
+             toast({ variant: 'destructive', title: 'Error', description: error.message || 'Failed to fetch and filter data.'});
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleResetFilters = () => {
+        setFilters({});
+        setResults([]);
+        // This is a simple reset. A more robust solution might involve resetting form elements individually.
+    };
+
+    return (
+        <div className="container mx-auto p-4 md:p-8">
+            <div className="flex justify-between items-center mb-8">
+                <h1 className="text-3xl font-bold">Statistics &amp; Reporting</h1>
+                <Button asChild variant="outline">
+                    <Link href="/">
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Home
+                    </Link>
+                </Button>
+            </div>
+
+            <div className="mb-8">
+                <Accordion type="single" collapsible className="w-full" defaultValue="filters">
+                    <AccordionItem value="filters">
+                        <AccordionTrigger>
+                            <div className="flex items-center gap-2 text-lg">
+                                <SlidersHorizontal className="h-5 w-5" />
+                                <span>Filters</span>
+                            </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="p-4 bg-muted/50 rounded-b-lg">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                                {/* Trip Filters */}
+                                <div className="space-y-2">
+                                    <Label>Date Range</Label>
+                                    <DatePickerWithRange onDateChange={(date) => handleFilterChange('dateRange', date)} />
+                                </div>
+                            <div className="space-y-2">
+                                    <Label htmlFor="start-point">Start Point</Label>
+                                    <Select onValueChange={(value) => handleFilterChange('startPoint', value)} disabled={loadingLocations}>
+                                        <SelectTrigger id="start-point">
+                                            <SelectValue placeholder={loadingLocations ? "Loading..." : "Select start point"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {startPoints.map(point => (
+                                                <SelectItem key={point} value={point}>{point}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="destination">Destination</Label>
+                                    <Select onValueChange={(value) => handleFilterChange('destination', value)} disabled={loadingLocations}>
+                                        <SelectTrigger id="destination">
+                                            <SelectValue placeholder={loadingLocations ? "Loading..." : "Select destination"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {destinations.map(point => (
+                                                <SelectItem key={point} value={point}>{point}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="meeting-point">Meeting Point</Label>
+                                    <Input id="meeting-point" placeholder="e.g., Tabarbour" onChange={e => handleFilterChange('meetingPoint', e.target.value)} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="passenger-price">Price per Passenger</Label>
+                                    <Input id="passenger-price" type="number" placeholder="e.g., 3" onChange={e => handleFilterChange('pricePerPassenger', Number(e.target.value))} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="available-seats">Available Seats</Label>
+                                    <Input id="available-seats" type="number" placeholder="e.g., 2" onChange={e => handleFilterChange('availableSeats', Number(e.target.value))} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="payment-method">Payment Method</Label>
+                                    <Select onValueChange={(value) => handleFilterChange('paymentMethod', value)}>
+                                        <SelectTrigger id="payment-method">
+                                            <SelectValue placeholder="Select method" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="cash">Cash</SelectItem>
+                                            <SelectItem value="wallet">Wallet</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="booked-seat">Booked Seat</Label>
+                                    <Select onValueChange={(value) => handleFilterChange('bookedSeat', value)}>
+                                        <SelectTrigger id="booked-seat">
+                                            <SelectValue placeholder="Select seat" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="front_passenger">Front Passenger</SelectItem>
+                                            <SelectItem value="back_left">Back Left</SelectItem>
+                                            <SelectItem value="back_middle">Back Middle</SelectItem>
+                                            <SelectItem value="back_right">Back Right</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            
+                                {/* Driver Filters */}
+                                <div className="space-y-2">
+                                    <Label htmlFor="vehicle-type">Vehicle Type</Label>
+                                    <Input id="vehicle-type" placeholder="e.g., Sedan" onChange={e => handleFilterChange('vehicleType', e.target.value)} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="vehicle-color">Vehicle Color</Label>
+                                    <Input id="vehicle-color" placeholder="e.g., Red" onChange={e => handleFilterChange('vehicleColor', e.target.value)} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="vehicle-year">Vehicle Year</Label>
+                                    <Input id="vehicle-year" type="number" placeholder="e.g., 2020" onChange={e => handleFilterChange('vehicleYear', Number(e.target.value))} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="rating">Minimum Rating</Label>
+                                    <Select onValueChange={(value) => handleFilterChange('rating', Number(value))}>
+                                        <SelectTrigger id="rating">
+                                            <SelectValue placeholder="Select minimum rating" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="5">5 Stars</SelectItem>
+                                            <SelectItem value="4">4 Stars & up</SelectItem>
+                                            <SelectItem value="3">3 Stars & up</SelectItem>
+                                            <SelectItem value="2">2 Stars & up</SelectItem>
+                                            <SelectItem value="1">1 Star & up</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="trips-count">Minimum Number of Trips</Label>
+                                    <Input id="trips-count" type="number" placeholder="e.g., 50" onChange={e => handleFilterChange('tripsCount', Number(e.target.value))} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="license-expiry">License Expiry Before</Label>
+                                    <Input id="license-expiry" type="date" onChange={e => handleFilterChange('licenseExpiry', e.target.value)} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="wallet-balance">Wallet Balance (Range)</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Input id="wallet-balance-min" type="number" placeholder="Min" onChange={e => handleFilterChange('walletBalanceMin', Number(e.target.value))} />
+                                        <Input id="wallet-balance-max" type="number" placeholder="Max" onChange={e => handleFilterChange('walletBalanceMax', Number(e.target.value))} />
+                                    </div>
+                                </div>
+
+                                {/* Passenger Filters */}
+                                <div className="space-y-2">
+                                    <Label htmlFor="gender">Gender</Label>
+                                    <Select onValueChange={(value) => handleFilterChange('gender', value)}>
+                                        <SelectTrigger id="gender">
+                                            <SelectValue placeholder="Select gender" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="male">Male</SelectItem>
+                                            <SelectItem value="female">Female</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {/* Trip Status Filters */}
+                                <div className="space-y-2">
+                                    <Label>Trip Status</Label>
+                                    <div className="flex items-center gap-4">
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox id="completed-trips" onCheckedChange={(checked) => handleFilterChange('statusCompleted', checked)} />
+                                            <Label htmlFor="completed-trips">Completed</Label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox id="cancelled-trips" onCheckedChange={(checked) => handleFilterChange('statusCancelled', checked)} />
+                                            <Label htmlFor="cancelled-trips">Cancelled</Label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox id="transferred-trips" onCheckedChange={(checked) => handleFilterChange('statusTransferred', checked)} />
+                                            <Label htmlFor="transferred-trips">Transferred</Label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="flex justify-end gap-2 mt-6 pt-4 border-t">
+                                <Button variant="ghost" onClick={handleResetFilters}>
+                                    <X className="mr-2 h-4 w-4" />
+                                    Reset Filters
+                                </Button>
+                                <Button onClick={handleApplyFilters} disabled={loading}>
+                                    {loading ? 'Applying...' : 'Apply Filters'}
+                                </Button>
+                            </div>
+                        </AccordionContent>
+                    </AccordionItem>
+                </Accordion>
+            </div>
+            
+            {loading && (
+                 <div className="space-y-4">
+                    <Skeleton className="h-32 w-full" />
+                    <Skeleton className="h-32 w-full" />
+                </div>
+            )}
+
+            {!loading && results.length === 0 && (
+                 <div className="text-center py-16 bg-muted/20 rounded-lg">
+                    <h2 className="text-xl font-medium text-muted-foreground">Select filters to view statistics</h2>
+                    <p className="text-sm text-muted-foreground">Data will be displayed here once you apply filters.</p>
+                </div>
+            )}
+            
+            {!loading && results.length > 0 && (
+                <div className="space-y-4">
+                    <h2 className="text-2xl font-bold">Results ({results.length})</h2>
+                    <pre className="p-4 bg-muted rounded-lg max-h-[600px] overflow-auto text-xs">
+                        {JSON.stringify(results, null, 2)}
+                    </pre>
+                </div>
+            )}
+
+        </div>
+    );
+}
+
+// Update DatePickerWithRange to accept an onDateChange callback
+const DatePickerWithRangeModified = ({
+  className,
+  onDateChange,
+}: React.HTMLAttributes<HTMLDivElement> & { onDateChange: (date: DateRange | undefined) => void }) => {
+  const [date, setDate] = useState<DateRange | undefined>({
+    from: undefined,
+    to: undefined,
+  });
+
+  const handleSelect = (selectedDate: DateRange | undefined) => {
+    setDate(selectedDate);
+    onDateChange(selectedDate);
+  }
 
   return (
-    <div className="container mx-auto p-4 md:p-8">
-        <div className="flex justify-between items-center mb-8">
-            <h1 className="text-3xl font-bold">Statistics &amp; Reporting</h1>
-            <Button asChild variant="outline">
-                <Link href="/">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Home
-                </Link>
-            </Button>
-        </div>
-
-        <div className="mb-8">
-            <Accordion type="single" collapsible className="w-full">
-                <AccordionItem value="filters">
-                    <AccordionTrigger>
-                        <div className="flex items-center gap-2 text-lg">
-                            <SlidersHorizontal className="h-5 w-5" />
-                            <span>Filters</span>
-                        </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="p-4 bg-muted/50 rounded-b-lg">
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                            {/* Trip Filters */}
-                            <div className="space-y-2">
-                                <Label>Date Range</Label>
-                                <DatePickerWithRange />
-                            </div>
-                           <div className="space-y-2">
-                                <Label htmlFor="start-point">Start Point</Label>
-                                <Select disabled={loadingLocations}>
-                                    <SelectTrigger id="start-point">
-                                        <SelectValue placeholder={loadingLocations ? "Loading..." : "Select start point"} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {startPoints.map(point => (
-                                            <SelectItem key={point} value={point}>{point}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="destination">Destination</Label>
-                                 <Select disabled={loadingLocations}>
-                                    <SelectTrigger id="destination">
-                                        <SelectValue placeholder={loadingLocations ? "Loading..." : "Select destination"} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {destinations.map(point => (
-                                            <SelectItem key={point} value={point}>{point}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="meeting-point">Meeting Point</Label>
-                                <Input id="meeting-point" placeholder="e.g., Tabarbour" />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="passenger-price">Price per Passenger</Label>
-                                <Input id="passenger-price" type="number" placeholder="e.g., 3" />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="available-seats">Available Seats</Label>
-                                <Input id="available-seats" type="number" placeholder="e.g., 2" />
-                            </div>
-                             <div className="space-y-2">
-                                <Label htmlFor="payment-method">Payment Method</Label>
-                                <Select>
-                                    <SelectTrigger id="payment-method">
-                                        <SelectValue placeholder="Select method" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="cash">Cash</SelectItem>
-                                        <SelectItem value="wallet">Wallet</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="booked-seat">Booked Seat</Label>
-                                <Select>
-                                    <SelectTrigger id="booked-seat">
-                                        <SelectValue placeholder="Select seat" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="front_passenger">Front Passenger</SelectItem>
-                                        <SelectItem value="back_left">Back Left</SelectItem>
-                                        <SelectItem value="back_middle">Back Middle</SelectItem>
-                                        <SelectItem value="back_right">Back Right</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                           
-                            {/* Driver Filters */}
-                             <div className="space-y-2">
-                                <Label htmlFor="vehicle-type">Vehicle Type</Label>
-                                <Input id="vehicle-type" placeholder="e.g., Sedan" />
-                            </div>
-                             <div className="space-y-2">
-                                <Label htmlFor="vehicle-color">Vehicle Color</Label>
-                                <Input id="vehicle-color" placeholder="e.g., Red" />
-                            </div>
-                             <div className="space-y-2">
-                                <Label htmlFor="vehicle-year">Vehicle Year</Label>
-                                <Input id="vehicle-year" type="number" placeholder="e.g., 2020" />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="rating">Rating</Label>
-                                <Select>
-                                    <SelectTrigger id="rating">
-                                        <SelectValue placeholder="Select minimum rating" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="5">5 Stars</SelectItem>
-                                        <SelectItem value="4">4 Stars & up</SelectItem>
-                                        <SelectItem value="3">3 Stars & up</SelectItem>
-                                        <SelectItem value="2">2 Stars & up</SelectItem>
-                                        <SelectItem value="1">1 Star & up</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="trips-count">Number of Trips</Label>
-                                <Input id="trips-count" type="number" placeholder="e.g., 50" />
-                            </div>
-                             <div className="space-y-2">
-                                <Label htmlFor="license-expiry">License Expiry Before</Label>
-                                <Input id="license-expiry" type="date" />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="wallet-balance">Wallet Balance (Range)</Label>
-                                <div className="flex items-center gap-2">
-                                    <Input id="wallet-balance-min" type="number" placeholder="Min" />
-                                    <Input id="wallet-balance-max" type="number" placeholder="Max" />
-                                </div>
-                            </div>
-
-                             {/* Passenger Filters */}
-                             <div className="space-y-2">
-                                <Label htmlFor="gender">Gender</Label>
-                                <Select>
-                                    <SelectTrigger id="gender">
-                                        <SelectValue placeholder="Select gender" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="male">Male</SelectItem>
-                                        <SelectItem value="female">Female</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            {/* Trip Status Filters */}
-                            <div className="space-y-2">
-                                <Label>Trip Status</Label>
-                                <div className="flex items-center gap-4">
-                                     <div className="flex items-center space-x-2">
-                                        <Input type="checkbox" id="completed-trips" />
-                                        <Label htmlFor="completed-trips">Completed</Label>
-                                    </div>
-                                     <div className="flex items-center space-x-2">
-                                        <Input type="checkbox" id="cancelled-trips" />
-                                        <Label htmlFor="cancelled-trips">Cancelled</Label>
-                                    </div>
-                                    <div className="flex items-center space-x-2">
-                                        <Input type="checkbox" id="transferred-trips" />
-                                        <Label htmlFor="transferred-trips">Transferred</Label>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="flex justify-end gap-2 mt-6 pt-4 border-t">
-                            <Button variant="ghost" onClick={handleResetFilters}>
-                                <X className="mr-2 h-4 w-4" />
-                                Reset Filters
-                            </Button>
-                            <Button>Apply Filters</Button>
-                        </div>
-                    </AccordionContent>
-                </AccordionItem>
-            </Accordion>
-        </div>
-
-      <div className="text-center py-16 bg-muted/20 rounded-lg">
-        <h2 className="text-xl font-medium text-muted-foreground">Select filters to view statistics</h2>
-        <p className="text-sm text-muted-foreground">Data will be displayed here once you apply filters.</p>
-      </div>
+    <div className={cn("grid gap-2", className)}>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            id="date"
+            variant={"outline"}
+            className={cn(
+              "w-full justify-start text-left font-normal",
+              !date && "text-muted-foreground"
+            )}
+          >
+            <CalendarIcon className="mr-2 h-4 w-4" />
+            {date?.from ? (
+              date.to ? (
+                <>
+                  {format(date.from, "LLL dd, y")} -{" "}
+                  {format(date.to, "LLL dd, y")}
+                </>
+              ) : (
+                format(date.from, "LLL dd, y")
+              )
+            ) : (
+              <span>Pick a date</span>
+            )}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0" align="start">
+          <Calendar
+            initialFocus
+            mode="range"
+            defaultMonth={date?.from}
+            selected={date}
+            onSelect={handleSelect}
+            numberOfMonths={2}
+          />
+        </PopoverContent>
+      </Popover>
     </div>
-  );
+  )
 }
+// To avoid replacing the existing DatePickerWithRange, we need to modify it inside this file
+// or create a new component. For simplicity, I'm modifying the statistics page directly.
+// The original DatePickerWithRange.tsx will be left untouched.
+// We need to import Popover components and format from date-fns
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+import { Calendar as CalendarIcon } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+
+// Overwriting the import to use our local modified version
+(DatePickerWithRange as any) = DatePickerWithRangeModified;
