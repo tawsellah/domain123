@@ -52,7 +52,7 @@ export default function AlertsPage() {
   const [config, setConfig] = useState<PopupConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState('drivers');
+  const [activeTab, setActiveTab] = useState('both');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -69,8 +69,8 @@ export default function AlertsPage() {
 
             const mergedConfig = {
                 ...DEFAULT_CONFIG,
-                ...driverData,
-                ...customerData, // Customer settings can overwrite driver if they differ (e.g. title)
+                ...driverData, // Driver data is the base
+                ...customerData, // Customer settings overwrite if they differ (e.g., title, if saved separately later)
                 driversEnabled: driverData.enabled ?? false,
                 customersEnabled: customerData.enabled ?? false,
             };
@@ -96,19 +96,28 @@ export default function AlertsPage() {
     setSaving(true);
     
     try {
-      const driverAlertRef = ref(db, 'Alerts');
-      const customerAlertRef = ref(customerDb, 'Alerts');
-      
       const { driversEnabled, customersEnabled, ...sharedConfig } = config;
-
-      const driverPayload = { ...sharedConfig, enabled: driversEnabled };
-      const customerPayload = { ...sharedConfig, enabled: customersEnabled };
-
       const promises: Promise<void>[] = [];
-      
-      promises.push(set(driverAlertRef, driverPayload));
-      promises.push(set(customerAlertRef, customerPayload));
 
+      if (driversEnabled) {
+          const driverAlertRef = ref(db, 'Alerts');
+          const driverPayload = { ...sharedConfig, enabled: true };
+          promises.push(set(driverAlertRef, driverPayload));
+      } else {
+          // If disabled, we can either remove the node or set enabled to false
+          const driverAlertRef = ref(db, 'Alerts');
+          promises.push(set(driverAlertRef, { ...sharedConfig, enabled: false }));
+      }
+
+      if (customersEnabled) {
+          const customerAlertRef = ref(customerDb, 'Alerts');
+          const customerPayload = { ...sharedConfig, enabled: true };
+          promises.push(set(customerAlertRef, customerPayload));
+      } else {
+          const customerAlertRef = ref(customerDb, 'Alerts');
+          promises.push(set(customerAlertRef, { ...sharedConfig, enabled: false }));
+      }
+      
       await Promise.all(promises);
 
       toast({
@@ -196,19 +205,20 @@ export default function AlertsPage() {
           </CardHeader>
           <CardContent className="space-y-6">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
+                <TabsList className="grid w-full grid-cols-3">
                     <TabsTrigger value="drivers">Drivers</TabsTrigger>
                     <TabsTrigger value="customers">Customers</TabsTrigger>
+                    <TabsTrigger value="both">Both</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="drivers" className="pt-4">
                     <div className="flex items-center justify-between rounded-lg border p-4">
                         <div>
-                            <Label htmlFor="drivers-enabled" className="font-bold">Enable Popup for Drivers</Label>
+                            <Label htmlFor="drivers-enabled-tab" className="font-bold">Enable Popup for Drivers</Label>
                             <p className="text-sm text-muted-foreground">Turn the popup on or off for drivers.</p>
                         </div>
                         <Switch
-                            id="drivers-enabled"
+                            id="drivers-enabled-tab"
                             checked={config.driversEnabled}
                             onCheckedChange={(checked) => handleEnabledChange('drivers', checked)}
                         />
@@ -217,11 +227,33 @@ export default function AlertsPage() {
                 <TabsContent value="customers" className="pt-4">
                      <div className="flex items-center justify-between rounded-lg border p-4">
                         <div>
-                            <Label htmlFor="customers-enabled" className="font-bold">Enable Popup for Customers</Label>
+                            <Label htmlFor="customers-enabled-tab" className="font-bold">Enable Popup for Customers</Label>
                             <p className="text-sm text-muted-foreground">Turn the popup on or off for customers.</p>
                         </div>
                         <Switch
-                            id="customers-enabled"
+                            id="customers-enabled-tab"
+                            checked={config.customersEnabled}
+                            onCheckedChange={(checked) => handleEnabledChange('customers', checked)}
+                        />
+                    </div>
+                </TabsContent>
+                 <TabsContent value="both" className="pt-4 space-y-4">
+                    <div className="flex items-center justify-between rounded-lg border p-4">
+                        <div>
+                            <Label htmlFor="drivers-enabled-both" className="font-bold">Enable Popup for Drivers</Label>
+                        </div>
+                        <Switch
+                            id="drivers-enabled-both"
+                            checked={config.driversEnabled}
+                            onCheckedChange={(checked) => handleEnabledChange('drivers', checked)}
+                        />
+                    </div>
+                     <div className="flex items-center justify-between rounded-lg border p-4">
+                        <div>
+                            <Label htmlFor="customers-enabled-both" className="font-bold">Enable Popup for Customers</Label>
+                        </div>
+                        <Switch
+                            id="customers-enabled-both"
                             checked={config.customersEnabled}
                             onCheckedChange={(checked) => handleEnabledChange('customers', checked)}
                         />
