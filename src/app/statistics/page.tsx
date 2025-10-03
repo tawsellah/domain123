@@ -217,6 +217,10 @@ export default function Statistics() {
                                         <Input type="checkbox" id="cancelled-trips" />
                                         <Label htmlFor="cancelled-trips">Cancelled</Label>
                                     </div>
+                                    <div className="flex items-center space-x-2">
+                                        <Input type="checkbox" id="transferred-trips" />
+                                        <Label htmlFor="transferred-trips">Transferred</Label>
+                                    </div>
                                 </div>
                             </div>
                         </div>
