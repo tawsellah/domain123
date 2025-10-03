@@ -8,10 +8,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Save, ArrowLeft, Phone } from 'lucide-react';
+import { Save, ArrowLeft, Phone, MessageSquare } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
+import { Textarea } from '@/components/ui/textarea';
 
 type SupportContacts = {
   driverWhatsApp: string;
@@ -28,6 +29,8 @@ export default function Support() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
+  const [bulkMessage, setBulkMessage] = useState('');
+  const [bulkNumbers, setBulkNumbers] = useState('');
 
   useEffect(() => {
     const fetchContacts = async () => {
@@ -80,6 +83,23 @@ export default function Support() {
   const handleInputChange = (field: keyof SupportContacts, value: string) => {
     setContacts((prev) => (prev ? { ...prev, [field]: value } : null));
   };
+  
+  const handleSendBulkMessage = () => {
+    // This is a placeholder. Actual bulk sending requires a backend service.
+    if (!bulkMessage || !bulkNumbers) {
+      toast({
+        variant: 'destructive',
+        title: 'Missing Information',
+        description: 'Please provide a message and at least one number.',
+      });
+      return;
+    }
+    const numbers = bulkNumbers.split(',').map(n => n.trim()).filter(n => n);
+    toast({
+      title: 'Action Required',
+      description: `This UI is a placeholder. To send messages, a backend integration is needed. Found ${numbers.length} numbers.`,
+    });
+  }
 
   if (loading || !contacts) {
     return (
@@ -110,7 +130,7 @@ export default function Support() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold">Support Management</h1>
-          <p className="text-muted-foreground">Manage WhatsApp support numbers for drivers and customers.</p>
+          <p className="text-muted-foreground">Manage WhatsApp support numbers and send bulk messages.</p>
         </div>
         <div className="flex gap-2">
           <Button asChild variant="outline">
@@ -126,42 +146,78 @@ export default function Support() {
         </div>
       </div>
 
-      <Card className="max-w-2xl mx-auto">
-        <CardHeader>
-          <CardTitle>WhatsApp Support Numbers</CardTitle>
-          <CardDescription>Update the contact numbers that will be shown to users in the app.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="space-y-2">
-            <Label htmlFor="driver-whatsapp" className="text-base">Driver WhatsApp Number</Label>
-             <div className="relative flex items-center">
-                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                id="driver-whatsapp"
-                type="tel"
-                value={contacts.driverWhatsApp}
-                onChange={(e) => handleInputChange('driverWhatsApp', e.target.value)}
-                placeholder="+962 7..."
-                className="pl-10"
-                />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <Card>
+            <CardHeader>
+            <CardTitle>WhatsApp Support Numbers</CardTitle>
+            <CardDescription>Update the contact numbers that will be shown to users in the app.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+            <div className="space-y-2">
+                <Label htmlFor="driver-whatsapp" className="text-base">Driver WhatsApp Number</Label>
+                <div className="relative flex items-center">
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                    id="driver-whatsapp"
+                    type="tel"
+                    value={contacts.driverWhatsApp}
+                    onChange={(e) => handleInputChange('driverWhatsApp', e.target.value)}
+                    placeholder="+962 7..."
+                    className="pl-10"
+                    />
+                </div>
             </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="customer-whatsapp" className="text-base">Customer WhatsApp Number</Label>
-            <div className="relative flex items-center">
-                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                id="customer-whatsapp"
-                type="tel"
-                value={contacts.customerWhatsApp}
-                onChange={(e) => handleInputChange('customerWhatsApp', e.target.value)}
-                placeholder="+962 7..."
-                 className="pl-10"
-                />
+            <div className="space-y-2">
+                <Label htmlFor="customer-whatsapp" className="text-base">Customer WhatsApp Number</Label>
+                <div className="relative flex items-center">
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                    id="customer-whatsapp"
+                    type="tel"
+                    value={contacts.customerWhatsApp}
+                    onChange={(e) => handleInputChange('customerWhatsApp', e.target.value)}
+                    placeholder="+962 7..."
+                    className="pl-10"
+                    />
+                </div>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+            </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader>
+                <CardTitle>Bulk WhatsApp Message</CardTitle>
+                <CardDescription>Compose and send a message to multiple numbers at once.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="bulk-message">Message</Label>
+                    <Textarea 
+                        id="bulk-message"
+                        placeholder="Type your message here..."
+                        rows={5}
+                        value={bulkMessage}
+                        onChange={(e) => setBulkMessage(e.target.value)}
+                    />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="bulk-numbers">WhatsApp Numbers</Label>
+                    <Textarea 
+                        id="bulk-numbers"
+                        placeholder="Enter numbers separated by commas, e.g., +9627..., +9627..."
+                        rows={3}
+                        value={bulkNumbers}
+                        onChange={(e) => setBulkNumbers(e.target.value)}
+                    />
+                </div>
+                <Button onClick={handleSendBulkMessage} className="w-full">
+                    <MessageSquare className="mr-2 h-4 w-4" />
+                    Send Message
+                </Button>
+            </CardContent>
+        </Card>
+
+      </div>
     </div>
   );
 }
