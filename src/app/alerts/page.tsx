@@ -11,7 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Save, Eye, RefreshCw, Calendar as CalendarIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
@@ -21,7 +21,8 @@ import { customerDb } from '@/lib/firebase-customers';
 import { ref, get, set } from 'firebase/database';
 
 type PopupConfig = {
-  enabled: boolean;
+  driversEnabled: boolean;
+  customersEnabled: boolean;
   isModal: boolean;
   showCloseButton: boolean;
   icon: string;
@@ -29,13 +30,13 @@ type PopupConfig = {
   bodyText: string;
   ctaText: string;
   ctaLink: string;
-  targetAudience: 'drivers' | 'customers' | 'both';
-  startDate: number | null; // Storing as timestamp
-  endDate: number | null; // Storing as timestamp
+  startDate: number | null;
+  endDate: number | null;
 };
 
 const DEFAULT_CONFIG: PopupConfig = {
-  enabled: false,
+  driversEnabled: false,
+  customersEnabled: false,
   isModal: true,
   showCloseButton: true,
   icon: 'RefreshCw',
@@ -43,7 +44,6 @@ const DEFAULT_CONFIG: PopupConfig = {
   bodyText: 'A new version of the app is available. Please update to get the latest features and bug fixes. Version: 2.0.0',
   ctaText: 'Update Now',
   ctaLink: 'https://example.com/update',
-  targetAudience: 'both',
   startDate: new Date().getTime(),
   endDate: null,
 };
@@ -52,20 +52,30 @@ export default function AlertsPage() {
   const [config, setConfig] = useState<PopupConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState('drivers');
   const { toast } = useToast();
 
   useEffect(() => {
     const fetchConfig = async () => {
         setLoading(true);
         try {
-            // Fetch from one source of truth, e.g., the driver DB
-            const alertRef = ref(db, 'Alerts');
-            const snapshot = await get(alertRef);
-            if (snapshot.exists()) {
-                setConfig(snapshot.val());
-            } else {
-                setConfig(DEFAULT_CONFIG);
-            }
+            const driverAlertRef = ref(db, 'Alerts');
+            const customerAlertRef = ref(customerDb, 'Alerts');
+
+            const [driverSnapshot, customerSnapshot] = await Promise.all([get(driverAlertRef), get(customerAlertRef)]);
+
+            const driverData = driverSnapshot.exists() ? driverSnapshot.val() : {};
+            const customerData = customerSnapshot.exists() ? customerSnapshot.val() : {};
+
+            const mergedConfig = {
+                ...DEFAULT_CONFIG,
+                ...driverData,
+                ...customerData, // Customer settings can overwrite driver if they differ (e.g. title)
+                driversEnabled: driverData.enabled ?? false,
+                customersEnabled: customerData.enabled ?? false,
+            };
+            setConfig(mergedConfig);
+
         } catch (err) {
             console.error("Error fetching alert config:", err);
             toast({
@@ -89,30 +99,21 @@ export default function AlertsPage() {
       const driverAlertRef = ref(db, 'Alerts');
       const customerAlertRef = ref(customerDb, 'Alerts');
       
-      const audience = config.targetAudience;
+      const { driversEnabled, customersEnabled, ...sharedConfig } = config;
 
-      // Create a promise array to hold all database operations
+      const driverPayload = { ...sharedConfig, enabled: driversEnabled };
+      const customerPayload = { ...sharedConfig, enabled: customersEnabled };
+
       const promises: Promise<void>[] = [];
       
-      if (audience === 'drivers' || audience === 'both') {
-          promises.push(set(driverAlertRef, config));
-      }
-      if (audience === 'customers' || audience === 'both') {
-          promises.push(set(customerAlertRef, config));
-      }
-
-      // If audience is neither, maybe clear them? For now, we just save based on selection.
-      if (audience === 'drivers') {
-          promises.push(set(customerAlertRef, null)); // Or set enabled to false
-      } else if (audience === 'customers') {
-          promises.push(set(driverAlertRef, null)); // Or set enabled to false
-      }
+      promises.push(set(driverAlertRef, driverPayload));
+      promises.push(set(customerAlertRef, customerPayload));
 
       await Promise.all(promises);
 
       toast({
         title: 'Success',
-        description: 'Popup configuration saved successfully.',
+        description: 'Popup configurations saved successfully.',
       });
 
     } catch (err: any) {
@@ -127,7 +128,7 @@ export default function AlertsPage() {
     }
   };
 
-  const handleInputChange = (field: keyof PopupConfig, value: string | boolean | Date | null) => {
+  const handleInputChange = (field: keyof Omit<PopupConfig, 'driversEnabled' | 'customersEnabled'>, value: string | boolean | Date | null) => {
     let finalValue = value;
     if (value instanceof Date) {
         finalValue = value.getTime();
@@ -136,11 +137,12 @@ export default function AlertsPage() {
     }
     setConfig((prev) => (prev ? { ...prev, [field]: finalValue } : null));
   };
-
-  const handleAudienceChange = (value: string) => {
-    setConfig((prev) => (prev ? { ...prev, targetAudience: value as PopupConfig['targetAudience'] } : null));
-  };
   
+  const handleEnabledChange = (audience: 'drivers' | 'customers', checked: boolean) => {
+    const field = audience === 'drivers' ? 'driversEnabled' : 'customersEnabled';
+    setConfig((prev) => (prev ? { ...prev, [field]: checked } : null));
+  }
+
   const selectedStartDate = config?.startDate ? new Date(config.startDate) : null;
   const selectedEndDate = config?.endDate ? new Date(config.endDate) : null;
 
@@ -193,28 +195,39 @@ export default function AlertsPage() {
             <CardDescription>Customize the content and behavior of the popup.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="space-y-2">
-                <Label>Target Audience</Label>
-                 <Tabs value={config.targetAudience} onValueChange={handleAudienceChange} className="w-full">
-                    <TabsList className="grid w-full grid-cols-3">
-                        <TabsTrigger value="drivers">Drivers</TabsTrigger>
-                        <TabsTrigger value="customers">Customers</TabsTrigger>
-                        <TabsTrigger value="both">Both</TabsTrigger>
-                    </TabsList>
-                </Tabs>
-            </div>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="drivers">Drivers</TabsTrigger>
+                    <TabsTrigger value="customers">Customers</TabsTrigger>
+                </TabsList>
 
-            <div className="flex items-center justify-between rounded-lg border p-4">
-                <div>
-                    <Label htmlFor="popup-enabled" className="font-bold">Enable Popup</Label>
-                    <p className="text-sm text-muted-foreground">Turn the popup on or off for all users.</p>
-                </div>
-                <Switch
-                    id="popup-enabled"
-                    checked={config.enabled}
-                    onCheckedChange={(checked) => handleInputChange('enabled', checked)}
-                />
-            </div>
+                <TabsContent value="drivers" className="pt-4">
+                    <div className="flex items-center justify-between rounded-lg border p-4">
+                        <div>
+                            <Label htmlFor="drivers-enabled" className="font-bold">Enable Popup for Drivers</Label>
+                            <p className="text-sm text-muted-foreground">Turn the popup on or off for drivers.</p>
+                        </div>
+                        <Switch
+                            id="drivers-enabled"
+                            checked={config.driversEnabled}
+                            onCheckedChange={(checked) => handleEnabledChange('drivers', checked)}
+                        />
+                    </div>
+                </TabsContent>
+                <TabsContent value="customers" className="pt-4">
+                     <div className="flex items-center justify-between rounded-lg border p-4">
+                        <div>
+                            <Label htmlFor="customers-enabled" className="font-bold">Enable Popup for Customers</Label>
+                            <p className="text-sm text-muted-foreground">Turn the popup on or off for customers.</p>
+                        </div>
+                        <Switch
+                            id="customers-enabled"
+                            checked={config.customersEnabled}
+                            onCheckedChange={(checked) => handleEnabledChange('customers', checked)}
+                        />
+                    </div>
+                </TabsContent>
+            </Tabs>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
@@ -329,7 +342,6 @@ export default function AlertsPage() {
           </CardContent>
         </Card>
 
-        {/* Preview Card */}
         <Card>
             <CardHeader>
                 <CardTitle>Live Preview</CardTitle>
