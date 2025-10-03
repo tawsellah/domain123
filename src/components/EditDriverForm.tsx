@@ -291,7 +291,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
               )}
             />
 
-            <h3 className="text-lg font-medium border-b pb-2 pt-4">Financial & Trip Information</h3>
+            <h3 className="text-lg font-medium border-b pb-2 pt-4">Financial &amp; Trip Information</h3>
              <FormField
               control={form.control}
               name="walletBalance"
@@ -299,7 +299,7 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
                 <FormItem>
                   <FormLabel>Wallet Balance</FormLabel>
                   <FormControl>
-                    <Input type="number" step="0.01" {...field} />
+                    <Input type="number" step="0.01" {...field} disabled />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -410,3 +410,4 @@ export function EditDriverForm({ driver, onSubmit }: EditDriverFormProps) {
     </Form>
   );
 }
+ 
