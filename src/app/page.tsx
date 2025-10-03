@@ -136,7 +136,7 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                                 const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
                                 const walletSnapshot = await get(walletRef);
                                 const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
-                                const newBalance = currentBalance + totalCommission; // Refund the commission
+                                const newBalance = currentBalance + totalCommission; // Add commission as compensation
 
                                 await update(walletRef, { 
                                     walletBalance: newBalance,
@@ -149,14 +149,14 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                                     id: newTransactionRef.key,
                                     amount: totalCommission,
                                     date: serverTimestamp(),
-                                    description: `Commission refund for cancelled trip #${trip.tripReferenceNumber}`,
-                                    type: 'commission_refund',
+                                    description: `Cancelled trip commission #${trip.tripReferenceNumber}`,
+                                    type: 'trip_earning',
                                     tripId: trip.id
                                 });
 
                                 toast({
-                                    title: "Commission Refunded",
-                                    description: `Refunded ${totalCommission.toFixed(2)} JOD to driver's wallet.`
+                                    title: "Commission Compensated",
+                                    description: `Added ${totalCommission.toFixed(2)} JOD to driver's wallet.`
                                 });
                             }
                         }
@@ -495,5 +495,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
