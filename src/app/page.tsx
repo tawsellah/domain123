@@ -12,7 +12,9 @@ import { useToast } from "@/hooks/use-toast";
 import { tripsDb } from "@/lib/firebase-trips";
 import { db } from "@/lib/firebase";
 import { customerDb } from "@/lib/firebase-customers";
-import { ref, get, update, remove, set } from "firebase/database";
+import { walletDb } from "@/lib/firebase-wallets";
+import { pricingDb } from "@/lib/firebase-pricing";
+import { ref, get, update, remove, set, push, serverTimestamp } from "firebase/database";
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -60,7 +62,7 @@ type Trip = {
     pricePerPassenger: number;
     status: string;
     offeredSeatsConfig: OfferedSeatsConfig;
-    driver?: { fullName: string; phone: string };
+    driver?: { fullName: string; phone: string, vehicleType?: string; };
     passengers?: ({ seat: string } & Passenger)[];
 };
 
@@ -104,12 +106,64 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                 const tripData = tripSnapshot.val();
                 tripData.status = newStatus;
 
-                if (newStatus === 'cancelled' && cancellationData) {
+                if (newStatus === 'cancelled' && cancellationData?.cancellationType === 'with_compensation') {
                     tripData.cancellationReason = cancellationData.reason;
                     tripData.cancellationType = cancellationData.cancellationType;
-                     // TODO: Add logic for wallet compensation here if type is 'with_compensation'
-                }
+                    
+                    // --- Commission Logic ---
+                    const bookedSeatsCount = Object.values(trip.offeredSeatsConfig).filter(s => typeof s === 'object').length;
+                    
+                    if (bookedSeatsCount > 0 && trip.driver?.vehicleType) {
+                        const pricingRef = ref(pricingDb, 'pricing/default');
+                        const pricingSnapshot = await get(pricingRef);
+                        const pricingConfig = pricingSnapshot.val();
 
+                        const vehicleType = trip.driver.vehicleType;
+                        const vehiclePricing = pricingConfig[vehicleType];
+
+                        if (vehiclePricing) {
+                            let totalCommission = 0;
+                            const totalTripValue = trip.pricePerPassenger * bookedSeatsCount;
+
+                            if (vehiclePricing.commissionFixedEnabled && vehiclePricing.commissionFixed > 0) {
+                                totalCommission += vehiclePricing.commissionFixed;
+                            }
+                            if (vehiclePricing.commissionPercentageEnabled && vehiclePricing.commissionPercentage > 0) {
+                                totalCommission += totalTripValue * (vehiclePricing.commissionPercentage / 100);
+                            }
+
+                            if (totalCommission > 0) {
+                                const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
+                                const walletSnapshot = await get(walletRef);
+                                const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
+                                const newBalance = currentBalance + totalCommission;
+
+                                await update(walletRef, { 
+                                    walletBalance: newBalance,
+                                    updatedAt: serverTimestamp()
+                                });
+
+                                const transactionsRef = ref(walletDb, `walletTransactions/${trip.driverId}`);
+                                const newTransactionRef = push(transactionsRef);
+                                await set(newTransactionRef, {
+                                    id: newTransactionRef.key,
+                                    amount: totalCommission,
+                                    date: serverTimestamp(),
+                                    description: `Commission for cancelled trip #${trip.tripReferenceNumber}`,
+                                    type: 'trip_earning', // or a new 'commission_refund' type
+                                    tripId: trip.id
+                                });
+
+                                toast({
+                                    title: "Commission Compensated",
+                                    description: `Added ${totalCommission.toFixed(2)} JOD to driver's wallet.`
+                                });
+                            }
+                        }
+                    }
+                } else if (newStatus === 'cancelled') {
+                     tripData.cancellationType = cancellationData?.cancellationType;
+                }
 
                 const updates: { [key: string]: any } = {};
                 updates[`/currentTrips/${trip.id}`] = null; // Remove from current
@@ -358,7 +412,8 @@ export default function Home() {
                         id: tripId,
                         driver: {
                             fullName: driver?.fullName || "N/A",
-                            phone: driver?.phone || "N/A"
+                            phone: driver?.phone || "N/A",
+                            vehicleType: driver?.vehicleType
                         },
                         passengers: []
                     };
@@ -440,3 +495,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
