@@ -146,8 +146,10 @@ export default function CustomerDetailPage() {
     if (error) {
         return (
             <div className="container mx-auto p-4 text-center">
-                <Button onClick={() => router.back()} variant="ghost" className="mb-4">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                <Button asChild variant="ghost" className="mb-4">
+                    <Link href="/">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+                    </Link>
                 </Button>
                 <h1 className="text-3xl font-bold mb-8 text-destructive">Error</h1>
                 <p className="text-destructive-foreground bg-destructive p-4 rounded-md">{error}</p>
@@ -158,8 +160,10 @@ export default function CustomerDetailPage() {
     if (!customer) {
         return (
              <div className="container mx-auto p-4 text-center">
-                 <Button onClick={() => router.back()} variant="ghost" className="mb-4">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                 <Button asChild variant="ghost" className="mb-4">
+                    <Link href="/">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+                    </Link>
                 </Button>
                 <p>Customer data not found.</p>
             </div>
@@ -169,8 +173,10 @@ export default function CustomerDetailPage() {
     return (
         <div className="bg-muted/40 min-h-screen">
             <div className="container mx-auto p-4 md:p-8">
-                <Button onClick={() => router.back()} variant="ghost" className="mb-6">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to List
+                <Button asChild variant="ghost" className="mb-6">
+                    <Link href="/">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+                    </Link>
                 </Button>
 
                 <Card className="overflow-hidden shadow-xl mb-8">
@@ -265,3 +271,5 @@ export default function CustomerDetailPage() {
         </div>
     );
 }
+
+    

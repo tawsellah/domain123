@@ -7,11 +7,12 @@ import { ref, get, set } from 'firebase/database';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Save } from 'lucide-react';
+import { Save, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import Link from 'next/link';
 
 type CommissionTier = {
   commissionFixed: number;
@@ -144,10 +145,18 @@ export default function PricingPage() {
             <h1 className="text-3xl font-bold">Commission Management</h1>
             <p className="text-muted-foreground">Commission = Fixed Value + Percentage Value</p>
         </div>
-        <Button onClick={handleSave} disabled={saving}>
-            <Save className="mr-2 h-4 w-4" />
-            {saving ? 'Saving...' : 'Save Configuration'}
-        </Button>
+        <div className="flex gap-2">
+            <Button asChild variant="outline">
+                <Link href="/">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to Home
+                </Link>
+            </Button>
+            <Button onClick={handleSave} disabled={saving}>
+                <Save className="mr-2 h-4 w-4" />
+                {saving ? 'Saving...' : 'Save Configuration'}
+            </Button>
+        </div>
       </div>
 
       <div className="space-y-8">
@@ -206,3 +215,5 @@ export default function PricingPage() {
     </div>
   );
 }
+
+    

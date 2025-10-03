@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { useToast } from '@/hooks/use-toast';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { BlockDriverDialog } from '@/components/BlockDriverDialog';
+import Link from 'next/link';
 
 
 type Driver = {
@@ -241,8 +242,10 @@ export default function DriverDetailPage() {
     if (error) {
         return (
             <div className="container mx-auto p-4 text-center">
-                <Button onClick={() => router.back()} variant="ghost" className="mb-4">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to list
+                <Button asChild variant="ghost" className="mb-4">
+                    <Link href="/">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+                    </Link>
                 </Button>
                 <h1 className="text-3xl font-bold mb-8 text-destructive">Error</h1>
                 <p className="text-destructive-foreground bg-destructive p-4 rounded-md">{error}</p>
@@ -253,8 +256,10 @@ export default function DriverDetailPage() {
     if (!driver) {
         return (
              <div className="container mx-auto p-4 text-center">
-                 <Button onClick={() => router.back()} variant="ghost" className="mb-4">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to list
+                <Button asChild variant="ghost" className="mb-4">
+                    <Link href="/">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+                    </Link>
                 </Button>
                 <p>No driver data found.</p>
             </div>
@@ -278,8 +283,10 @@ export default function DriverDetailPage() {
     return (
         <div className="bg-muted/40 min-h-screen">
             <div className="container mx-auto p-4 md:p-8">
-                <Button onClick={() => router.back()} variant="ghost" className="mb-6">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to List
+                <Button asChild variant="ghost" className="mb-6">
+                    <Link href="/">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+                    </Link>
                 </Button>
 
                 <Card className="overflow-hidden shadow-xl">
@@ -405,6 +412,8 @@ export default function DriverDetailPage() {
         </div>
     );
 }
+
+    
 
     
 

@@ -7,8 +7,9 @@ import { customerDb } from '@/lib/firebase-customers';
 import { ref, get } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { User, Phone, Mail, Search, Hash } from 'lucide-react';
+import { User, Phone, Mail, Search, Hash, ArrowLeft } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 
 type Customer = {
   id: string;
@@ -155,8 +156,16 @@ export default function CustomerDetailsPage() {
 
   return (
     <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-8 text-center">Customer Details</h1>
-      
+      <div className="flex justify-between items-center mb-8">
+        <h1 className="text-3xl font-bold text-center flex-grow">Customer Details</h1>
+        <Button asChild variant="outline">
+            <Link href="/">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to Home
+            </Link>
+        </Button>
+      </div>
+
       <div className="mb-8 max-w-md mx-auto">
           <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -180,3 +189,5 @@ export default function CustomerDetailsPage() {
     </div>
   );
 }
+
+    

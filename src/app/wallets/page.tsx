@@ -6,7 +6,7 @@ import { walletDb } from '@/lib/firebase-wallets';
 import { db } from '@/lib/firebase';
 import { ref, get, update, push, serverTimestamp } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Wallet, Search, User, Loader2, PlusCircle, MinusCircle, Send } from 'lucide-react';
+import { Wallet, Search, User, Loader2, PlusCircle, MinusCircle, Send, ArrowLeft } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { WalletActionDialog } from '@/components/WalletActionDialog';
+import Link from 'next/link';
 
 type WalletData = {
   walletBalance: number;
@@ -243,6 +244,14 @@ export default function WalletsPage() {
 
   return (
     <div className="container mx-auto p-4 md:p-8">
+        <div className="absolute top-6 right-8">
+            <Button asChild variant="outline">
+                <Link href="/">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to Home
+                </Link>
+            </Button>
+        </div>
       <div className="max-w-xl mx-auto">
         <h1 className="text-3xl font-bold mb-4 text-center">Driver Wallets</h1>
         <p className="text-muted-foreground text-center mb-8">
@@ -407,5 +416,7 @@ export default function WalletsPage() {
     </div>
   );
 }
+
+    
 
     

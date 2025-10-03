@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Save, Eye, RefreshCw, Calendar as CalendarIcon } from 'lucide-react';
+import { Save, Eye, RefreshCw, Calendar as CalendarIcon, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -19,6 +19,7 @@ import { format } from 'date-fns';
 import { db } from '@/lib/firebase';
 import { customerDb } from '@/lib/firebase-customers';
 import { ref, get, set } from 'firebase/database';
+import Link from 'next/link';
 
 type PopupConfig = {
   driversEnabled: boolean;
@@ -190,6 +191,12 @@ export default function AlertsPage() {
           <p className="text-muted-foreground">Control the update notification popup for your users.</p>
         </div>
         <div className="flex gap-2">
+            <Button asChild variant="outline">
+                <Link href="/">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to Home
+                </Link>
+            </Button>
           <Button onClick={handleSave} disabled={saving}>
             <Save className="mr-2 h-4 w-4" />
             {saving ? 'Saving...' : 'Save Configuration'}
@@ -399,3 +406,5 @@ export default function AlertsPage() {
     </div>
   );
 }
+
+    
