@@ -98,7 +98,6 @@ export default function Support() {
   };
   
   const handleSendBulkMessage = () => {
-    // This is a placeholder. Actual bulk sending requires a backend service.
     if (!bulkMessage || !bulkNumbers) {
       toast({
         variant: 'destructive',
@@ -108,9 +107,28 @@ export default function Support() {
       return;
     }
     const numbers = bulkNumbers.split(',').map(n => n.trim()).filter(n => n);
-    toast({
-      title: 'Action Required',
-      description: `This UI is a placeholder. To send messages, a backend integration is needed. Found ${numbers.length} numbers.`,
+    
+    if (numbers.length === 0) {
+        toast({
+            variant: 'destructive',
+            title: 'No Valid Numbers',
+            description: 'Please enter at least one valid phone number.',
+        });
+        return;
+    }
+
+    const encodedMessage = encodeURIComponent(bulkMessage);
+
+    numbers.forEach(number => {
+        // Basic validation: remove leading +, spaces, etc.
+        const cleanedNumber = number.replace(/[\s+]/g, '');
+        const whatsappUrl = `https://wa.me/${cleanedNumber}?text=${encodedMessage}`;
+        window.open(whatsappUrl, '_blank');
+    });
+
+     toast({
+      title: 'Opening WhatsApp...',
+      description: `Preparing to send messages to ${numbers.length} number(s). Your browser may ask for permission to open multiple tabs.`,
     });
   }
 
@@ -215,8 +233,7 @@ export default function Support() {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="bulk-numbers">WhatsApp Numbers</Label>
-                    <Textarea 
-                        id="bulk-numbers"
+                    <Textarea _id="bulk-numbers"
                         placeholder="Enter numbers separated by commas, e.g., +9627..., +9627..."
                         rows={3}
                         value={bulkNumbers}
