@@ -63,10 +63,82 @@ const DetailItem = ({ icon, label, value, href }: { icon: React.ReactNode, label
     );
 };
 
+const TripResultCard = ({ trip }: { trip: Trip }) => (
+    <Card className="shadow-lg">
+        <CardHeader>
+            <CardTitle className="flex items-center justify-between">
+                <span>Trip Details</span>
+                 <span className={`px-3 py-1 text-sm font-semibold rounded-full capitalize ${
+                    trip.status === 'completed' ? 'bg-green-100 text-green-800' :
+                    trip.status === 'cancelled' ? 'bg-red-100 text-red-800' :
+                    trip.status === 'upcoming' ? 'bg-blue-100 text-blue-800' :
+                    'bg-gray-100 text-gray-800'
+                }`}>
+                    {trip.status}
+                </span>
+            </CardTitle>
+            <CardDescription>Reference #{trip.tripReferenceNumber}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-8">
+            <div>
+                 <h3 className="text-lg font-semibold mb-4 border-b pb-2">Trip Information</h3>
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <DetailItem icon={<MapPin />} label="From" value={trip.startPoint} />
+                    <DetailItem icon={<MapPin />} label="To" value={trip.destination} />
+                    <DetailItem icon={<MapPin />} label="Meeting Point" value={trip.meetingPoint} />
+                    <DetailItem icon={<Calendar />} label="Departure Time" value={new Date(trip.dateTime).toLocaleString()} />
+                    <DetailItem icon={<Clock />} label="Expected Arrival" value={trip.expectedArrivalTime} />
+                    <DetailItem icon={<Hash />} label="Price per Seat" value={`${trip.pricePerPassenger} JOD`} />
+                 </div>
+            </div>
+
+             <div>
+                 <h3 className="text-lg font-semibold mb-4 border-b pb-2">Driver Details</h3>
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <DetailItem icon={<User />} label="Driver Name" value={trip.driver?.fullName} href={`/driver-details/${trip.driverId}`} />
+                    <DetailItem icon={<Phone />} label="Driver Phone" value={trip.driver?.phone} />
+                 </div>
+            </div>
+
+            <div>
+                <h3 className="text-lg font-semibold mb-4 border-b pb-2">Passengers & Seats</h3>
+                <div className="space-y-4">
+                    {trip.passengers && trip.passengers.length > 0 ? (
+                        trip.passengers.map(pax => (
+                             <Card key={pax.userId} className="bg-muted/30">
+                                <CardContent className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                                    <DetailItem icon={<Sofa/>} label="Seat" value={pax.seat.replace('_', ' ')} />
+                                    <DetailItem icon={<User/>} label="Name" value={pax.fullName} href={`/customer-details/${pax.userId}`}/>
+                                    <DetailItem icon={<Phone/>} label="Phone" value={pax.phone} />
+                                </CardContent>
+                             </Card>
+                        ))
+                    ) : (
+                        <p className="text-muted-foreground">No passengers on this trip.</p>
+                    )}
+                    <div className="pt-4">
+                        <p className="font-medium text-sm mb-2">Available Seats:</p>
+                        <div className="flex gap-2">
+                            {Object.entries(trip.offeredSeatsConfig).map(([seat, status]) => (
+                                status === true && (
+                                    <span key={seat} className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-full capitalize">
+                                        {seat.replace('_', ' ')}
+                                    </span>
+                                )
+                            ))}
+                            {Object.values(trip.offeredSeatsConfig).every(s => s !== true) && <p className="text-xs text-muted-foreground">No available seats.</p>}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </CardContent>
+    </Card>
+);
+
 export default function Home() {
     const [searchTerm, setSearchTerm] = useState('');
     const [loading, setLoading] = useState(false);
-    const [tripResult, setTripResult] = useState<Trip | null>(null);
+    const [tripResults, setTripResults] = useState<Trip[] | null>(null);
     const [notFound, setNotFound] = useState(false);
     const { toast } = useToast();
 
@@ -81,7 +153,7 @@ export default function Home() {
         }
 
         setLoading(true);
-        setTripResult(null);
+        setTripResults(null);
         setNotFound(false);
 
         try {
@@ -101,48 +173,56 @@ export default function Home() {
             const driversData = driversSnap.val() || {};
             const customersData = customersSnap.val() || {};
 
-            let foundTrip: (Omit<Trip, 'id'> & {id: string}) | null = null;
+            const foundTrips: Trip[] = [];
             
             for (const tripId in allTrips) {
                 const trip = allTrips[tripId];
+                let tripMatched = false;
                 
                 // Search by trip reference number
                 if (trip.tripReferenceNumber?.toString() === searchTerm) {
-                    foundTrip = { ...trip, id: tripId };
-                    break;
+                    tripMatched = true;
                 }
 
                 // Search by passenger phone number
-                if (trip.offeredSeatsConfig) {
+                if (!tripMatched && trip.offeredSeatsConfig) {
                     for (const seat in trip.offeredSeatsConfig) {
                         const passenger = trip.offeredSeatsConfig[seat];
                         if (typeof passenger === 'object' && passenger.phone === searchTerm) {
-                            foundTrip = { ...trip, id: tripId };
+                            tripMatched = true;
                             break;
                         }
                     }
                 }
-                if (foundTrip) break;
+                
+                if (tripMatched) {
+                    const driver = driversData[trip.driverId];
+                    const processedTrip: Trip = {
+                        ...trip,
+                        id: tripId,
+                        driver: {
+                            fullName: driver?.fullName || "N/A",
+                            phone: driver?.phone || "N/A"
+                        },
+                        passengers: []
+                    };
+                    
+                    const passengers: ({ seat: string } & Passenger)[] = [];
+                    if (trip.offeredSeatsConfig) {
+                        for (const seat in trip.offeredSeatsConfig) {
+                            const passenger = trip.offeredSeatsConfig[seat as keyof OfferedSeatsConfig];
+                            if (typeof passenger === 'object') {
+                                passengers.push({ seat, ...passenger });
+                            }
+                        }
+                    }
+                    processedTrip.passengers = passengers;
+                    foundTrips.push(processedTrip);
+                }
             }
 
-            if (foundTrip) {
-                const driver = driversData[foundTrip.driverId];
-                foundTrip.driver = {
-                    fullName: driver?.fullName || "N/A",
-                    phone: driver?.phone || "N/A"
-                };
-
-                const passengers: ({ seat: string } & Passenger)[] = [];
-                for (const seat in foundTrip.offeredSeatsConfig) {
-                    const passenger = foundTrip.offeredSeatsConfig[seat as keyof OfferedSeatsConfig];
-                    if (typeof passenger === 'object') {
-                        passengers.push({ seat, ...passenger });
-                    }
-                }
-                foundTrip.passengers = passengers;
-
-                setTripResult(foundTrip as Trip);
-
+            if (foundTrips.length > 0) {
+                setTripResults(foundTrips);
             } else {
                 setNotFound(true);
             }
@@ -183,7 +263,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="max-w-4xl mx-auto mt-12">
+        <div className="max-w-4xl mx-auto mt-12 space-y-8">
             {loading && (
                  <Card>
                     <CardHeader><Skeleton className="h-8 w-1/2" /></CardHeader>
@@ -196,77 +276,9 @@ export default function Home() {
             {notFound && (
                 <p className="text-center text-muted-foreground py-8">No trip found matching your search term.</p>
             )}
-            {tripResult && (
-                <Card className="shadow-lg">
-                    <CardHeader>
-                        <CardTitle className="flex items-center justify-between">
-                            <span>Trip Details</span>
-                             <span className={`px-3 py-1 text-sm font-semibold rounded-full capitalize ${
-                                tripResult.status === 'completed' ? 'bg-green-100 text-green-800' :
-                                tripResult.status === 'cancelled' ? 'bg-red-100 text-red-800' :
-                                tripResult.status === 'upcoming' ? 'bg-blue-100 text-blue-800' :
-                                'bg-gray-100 text-gray-800'
-                            }`}>
-                                {tripResult.status}
-                            </span>
-                        </CardTitle>
-                        <CardDescription>Reference #{tripResult.tripReferenceNumber}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-8">
-                        <div>
-                             <h3 className="text-lg font-semibold mb-4 border-b pb-2">Trip Information</h3>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <DetailItem icon={<MapPin />} label="From" value={tripResult.startPoint} />
-                                <DetailItem icon={<MapPin />} label="To" value={tripResult.destination} />
-                                <DetailItem icon={<MapPin />} label="Meeting Point" value={tripResult.meetingPoint} />
-                                <DetailItem icon={<Calendar />} label="Departure Time" value={new Date(tripResult.dateTime).toLocaleString()} />
-                                <DetailItem icon={<Clock />} label="Expected Arrival" value={tripResult.expectedArrivalTime} />
-                                <DetailItem icon={<Hash />} label="Price per Seat" value={`${tripResult.pricePerPassenger} JOD`} />
-                             </div>
-                        </div>
-
-                         <div>
-                             <h3 className="text-lg font-semibold mb-4 border-b pb-2">Driver Details</h3>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <DetailItem icon={<User />} label="Driver Name" value={tripResult.driver?.fullName} href={`/driver-details/${tripResult.driverId}`} />
-                                <DetailItem icon={<Phone />} label="Driver Phone" value={tripResult.driver?.phone} />
-                             </div>
-                        </div>
-
-                        <div>
-                            <h3 className="text-lg font-semibold mb-4 border-b pb-2">Passengers & Seats</h3>
-                            <div className="space-y-4">
-                                {tripResult.passengers && tripResult.passengers.length > 0 ? (
-                                    tripResult.passengers.map(pax => (
-                                         <Card key={pax.userId} className="bg-muted/30">
-                                            <CardContent className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                                                <DetailItem icon={<Sofa/>} label="Seat" value={pax.seat.replace('_', ' ')} />
-                                                <DetailItem icon={<User/>} label="Name" value={pax.fullName} href={`/customer-details/${pax.userId}`}/>
-                                                <DetailItem icon={<Phone/>} label="Phone" value={pax.phone} />
-                                            </CardContent>
-                                         </Card>
-                                    ))
-                                ) : (
-                                    <p className="text-muted-foreground">No passengers on this trip.</p>
-                                )}
-                                <div className="pt-4">
-                                    <p className="font-medium text-sm mb-2">Available Seats:</p>
-                                    <div className="flex gap-2">
-                                        {Object.entries(tripResult.offeredSeatsConfig).map(([seat, status]) => (
-                                            status === true && (
-                                                <span key={seat} className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-full capitalize">
-                                                    {seat.replace('_', ' ')}
-                                                </span>
-                                            )
-                                        ))}
-                                        {Object.values(tripResult.offeredSeatsConfig).every(s => s !== true) && <p className="text-xs text-muted-foreground">No available seats.</p>}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-            )}
+            {tripResults && tripResults.map(trip => (
+                <TripResultCard key={trip.id} trip={trip} />
+            ))}
         </div>
       </main>
     </div>
