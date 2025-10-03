@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
@@ -10,9 +10,51 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Label } from "@/components/ui/label";
 import { DatePickerWithRange } from "@/components/DatePickerWithRange";
+import { tripsDb } from "@/lib/firebase-trips";
+import { ref, get } from "firebase/database";
+
 
 export default function Statistics() {
   const [filters, setFilters] = useState({});
+  const [startPoints, setStartPoints] = useState<string[]>([]);
+  const [destinations, setDestinations] = useState<string[]>([]);
+  const [loadingLocations, setLoadingLocations] = useState(true);
+
+  useEffect(() => {
+    const fetchLocations = async () => {
+      setLoadingLocations(true);
+      try {
+        const [currentTripsSnap, finishedTripsSnap] = await Promise.all([
+          get(ref(tripsDb, 'currentTrips')),
+          get(ref(tripsDb, 'finishedTrips')),
+        ]);
+
+        const allTrips = { 
+            ...(currentTripsSnap.exists() ? currentTripsSnap.val() : {}),
+            ...(finishedTripsSnap.exists() ? finishedTripsSnap.val() : {})
+        };
+
+        const uniqueStartPoints = new Set<string>();
+        const uniqueDestinations = new Set<string>();
+
+        for (const tripId in allTrips) {
+          const trip = allTrips[tripId];
+          if (trip.startPoint) uniqueStartPoints.add(trip.startPoint);
+          if (trip.destination) uniqueDestinations.add(trip.destination);
+        }
+
+        setStartPoints(Array.from(uniqueStartPoints).sort());
+        setDestinations(Array.from(uniqueDestinations).sort());
+
+      } catch (error) {
+        console.error("Failed to fetch trip locations:", error);
+      } finally {
+        setLoadingLocations(false);
+      }
+    };
+
+    fetchLocations();
+  }, []);
 
   const handleResetFilters = () => {
     setFilters({});
@@ -47,13 +89,31 @@ export default function Statistics() {
                                 <Label>Date Range</Label>
                                 <DatePickerWithRange />
                             </div>
-                            <div className="space-y-2">
+                           <div className="space-y-2">
                                 <Label htmlFor="start-point">Start Point</Label>
-                                <Input id="start-point" placeholder="e.g., Amman" />
+                                <Select disabled={loadingLocations}>
+                                    <SelectTrigger id="start-point">
+                                        <SelectValue placeholder={loadingLocations ? "Loading..." : "Select start point"} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {startPoints.map(point => (
+                                            <SelectItem key={point} value={point}>{point}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="destination">Destination</Label>
-                                <Input id="destination" placeholder="e.g., Irbid" />
+                                 <Select disabled={loadingLocations}>
+                                    <SelectTrigger id="destination">
+                                        <SelectValue placeholder={loadingLocations ? "Loading..." : "Select destination"} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {destinations.map(point => (
+                                            <SelectItem key={point} value={point}>{point}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="meeting-point">Meeting Point</Label>
