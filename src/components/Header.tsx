@@ -1,3 +1,4 @@
+
 'use client';
 import {
     Menubar,
@@ -16,6 +17,7 @@ const navLinks = [
     { href: "/support", label: "Support" },
     { href: "/pricing", label: "Pricing" },
     { href: "/management", label: "Management" },
+    { href: "/alerts", label: "Alerts" },
 ]
   
 export default function Header() {
