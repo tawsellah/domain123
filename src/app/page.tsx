@@ -104,13 +104,9 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             const tripSnapshot = await get(currentTripRef);
             if (tripSnapshot.exists()) {
                 const tripData = tripSnapshot.val();
-                tripData.status = newStatus;
-
+                
                 if (newStatus === 'cancelled' && cancellationData?.cancellationType === 'with_compensation') {
-                    tripData.cancellationReason = cancellationData.reason;
-                    tripData.cancellationType = cancellationData.cancellationType;
-                    
-                    // --- Commission Logic ---
+                    // --- Commission Refund Logic ---
                     const bookedSeatsCount = Object.values(trip.offeredSeatsConfig).filter(s => typeof s === 'object').length;
                     
                     if (bookedSeatsCount > 0 && trip.driver?.vehicleType) {
@@ -119,24 +115,24 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                         const pricingConfig = pricingSnapshot.val();
 
                         const vehicleType = trip.driver.vehicleType;
-                        const vehiclePricing = pricingConfig[vehicleType];
+                        const vehiclePricing = pricingConfig?.[vehicleType];
 
                         if (vehiclePricing) {
-                            let totalCommission = 0;
+                            let totalCommissionRefund = 0;
                             const totalTripValue = trip.pricePerPassenger * bookedSeatsCount;
 
                             if (vehiclePricing.commissionFixedEnabled && vehiclePricing.commissionFixed > 0) {
-                                totalCommission += vehiclePricing.commissionFixed;
+                                totalCommissionRefund += vehiclePricing.commissionFixed;
                             }
                             if (vehiclePricing.commissionPercentageEnabled && vehiclePricing.commissionPercentage > 0) {
-                                totalCommission += totalTripValue * (vehiclePricing.commissionPercentage / 100);
+                                totalCommissionRefund += totalTripValue * (vehiclePricing.commissionPercentage / 100);
                             }
 
-                            if (totalCommission > 0) {
+                            if (totalCommissionRefund > 0) {
                                 const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
                                 const walletSnapshot = await get(walletRef);
                                 const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
-                                const newBalance = currentBalance + totalCommission; // Add commission as compensation
+                                const newBalance = currentBalance + totalCommissionRefund; // REFUND: Add the commission back
 
                                 await update(walletRef, { 
                                     walletBalance: newBalance,
@@ -147,23 +143,27 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                                 const newTransactionRef = push(transactionsRef);
                                 await set(newTransactionRef, {
                                     id: newTransactionRef.key,
-                                    amount: totalCommission,
+                                    amount: totalCommissionRefund,
                                     date: serverTimestamp(),
-                                    description: `Cancelled trip commission #${trip.tripReferenceNumber}`,
-                                    type: 'trip_earning',
+                                    description: `Commission refund for cancelled trip #${trip.tripReferenceNumber}`,
+                                    type: 'charge', // Use 'charge' for crediting the wallet
                                     tripId: trip.id
                                 });
 
                                 toast({
-                                    title: "Commission Compensated",
-                                    description: `Added ${totalCommission.toFixed(2)} JOD to driver's wallet.`
+                                    title: "Commission Refunded",
+                                    description: `Refunded ${totalCommissionRefund.toFixed(2)} JOD to driver's wallet.`
                                 });
                             }
                         }
                     }
+                    tripData.cancellationReason = cancellationData.reason;
+                    tripData.cancellationType = cancellationData.cancellationType;
                 } else if (newStatus === 'cancelled') {
                      tripData.cancellationType = cancellationData?.cancellationType;
                 }
+
+                tripData.status = newStatus;
 
                 const updates: { [key: string]: any } = {};
                 updates[`/currentTrips/${trip.id}`] = null; // Remove from current
