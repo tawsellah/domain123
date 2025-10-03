@@ -257,44 +257,42 @@ export default function DriverDetails() {
           </div>
       </div>
 
+      {searchTerm ? (
       <Tabs defaultValue="active-drivers" className="w-full">
         <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="active-drivers">Active Drivers</TabsTrigger>
-          <TabsTrigger value="waiting-list">Waiting List</TabsTrigger>
-          <TabsTrigger value="suspended-drivers">Suspended</TabsTrigger>
+          <TabsTrigger value="active-drivers">Active Drivers ({activeDrivers.length})</TabsTrigger>
+          <TabsTrigger value="waiting-list">Waiting List ({waitingListDrivers.length})</TabsTrigger>
+          <TabsTrigger value="suspended-drivers">Suspended ({suspendedDrivers.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="active-drivers" className="mt-8">
-            {activeDrivers.length === 0 && searchTerm ? (
-                <p className="text-center text-muted-foreground text-lg">No search results found.</p>
-            ) : activeDrivers.length === 0 ? (
-                <p className="text-center text-muted-foreground text-lg">No active drivers.</p>
+            {activeDrivers.length === 0 ? (
+                <p className="text-center text-muted-foreground text-lg py-8">No active drivers match your search.</p>
             ) : (
                 <DriverList drivers={activeDrivers} />
             )}
         </TabsContent>
         <TabsContent value="waiting-list" className="mt-8">
-             {waitingListDrivers.length === 0 && searchTerm ? (
-                 <p className="text-center text-muted-foreground text-lg">No search results found.</p>
-             ) : waitingListDrivers.length === 0 ? (
-                 <p className="text-center text-muted-foreground text-lg">The waiting list is empty.</p>
+             {waitingListDrivers.length === 0 ? (
+                 <p className="text-center text-muted-foreground text-lg py-8">No drivers on the waiting list match your search.</p>
             ) : (
                 <DriverList drivers={waitingListDrivers} onApprove={handleApproveDriver} />
             )}
         </TabsContent>
         <TabsContent value="suspended-drivers" className="mt-8">
-             {suspendedDrivers.length === 0 && searchTerm ? (
-                 <p className="text-center text-muted-foreground text-lg">No search results found.</p>
-             ) : suspendedDrivers.length === 0 ? (
-                 <p className="text-center text-muted-foreground text-lg">No drivers are currently suspended.</p>
+             {suspendedDrivers.length === 0 ? (
+                 <p className="text-center text-muted-foreground text-lg py-8">No suspended drivers match your search.</p>
             ) : (
                 <DriverList drivers={suspendedDrivers} />
             )}
         </TabsContent>
       </Tabs>
+       ) : (
+        <p className="text-center text-muted-foreground text-lg pt-8">
+          Enter a name or phone number to search for drivers.
+        </p>
+      )}
     </div>
   );
 }
-
-    
 
     
