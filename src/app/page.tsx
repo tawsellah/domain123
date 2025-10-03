@@ -27,6 +27,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { AssignTripDialog } from "@/components/AssignTripDialog";
+import { CancelTripDialog, type CancelTripFormData } from "@/components/CancelTripDialog";
 
 
 type Passenger = {
@@ -79,6 +80,7 @@ const DetailItem = ({ icon, label, value, href }: { icon: React.ReactNode, label
 const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComplete: () => void; }) => {
     const { toast } = useToast();
     const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
+    const [isCancelTripDialogOpen, setIsCancelTripDialogOpen] = useState(false);
     const [selectedPassenger, setSelectedPassenger] = useState<{ seat: string, passenger: Passenger } | null>(null);
 
     const handleCancelBooking = async (seat: string) => {
@@ -93,15 +95,21 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
         }
     };
 
-    const handleTripStatusChange = async (newStatus: 'completed' | 'cancelled') => {
+    const handleTripStatusChange = async (newStatus: 'completed' | 'cancelled', cancellationData?: CancelTripFormData) => {
         try {
             const currentTripRef = ref(tripsDb, `currentTrips/${trip.id}`);
-            const finishedTripRef = ref(tripsDb, `finishedTrips/${trip.id}`);
-
+            
             const tripSnapshot = await get(currentTripRef);
             if (tripSnapshot.exists()) {
                 const tripData = tripSnapshot.val();
                 tripData.status = newStatus;
+
+                if (newStatus === 'cancelled' && cancellationData) {
+                    tripData.cancellationReason = cancellationData.reason;
+                    tripData.cancellationType = cancellationData.cancellationType;
+                     // TODO: Add logic for wallet compensation here if type is 'with_compensation'
+                }
+
 
                 const updates: { [key: string]: any } = {};
                 updates[`/currentTrips/${trip.id}`] = null; // Remove from current
@@ -117,6 +125,8 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
         } catch (error: any) {
             console.error(`Failed to mark trip as ${newStatus}:`, error);
             toast({ variant: "destructive", title: "Error", description: `Could not mark trip as ${newStatus}.` });
+        } finally {
+            setIsCancelTripDialogOpen(false);
         }
     };
     
@@ -239,26 +249,10 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
         </CardContent>
          {trip.status === 'upcoming' && (
             <CardFooter className="bg-muted/20 p-4 border-t flex justify-end gap-2">
-                 <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                       <Button variant="destructive">
-                            <Ban className="mr-2 h-4 w-4" />
-                            Cancel Trip
-                        </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                            <AlertDialogDescription>This will cancel the entire trip. This action moves the trip to 'finishedTrips' and cannot be undone.</AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel>Back</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleTripStatusChange('cancelled')} className="bg-destructive hover:bg-destructive/90">
-                                Confirm Cancellation
-                            </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
+                 <Button variant="destructive" onClick={() => setIsCancelTripDialogOpen(true)}>
+                    <Ban className="mr-2 h-4 w-4" />
+                    Cancel Trip
+                </Button>
                 <AlertDialog>
                     <AlertDialogTrigger asChild>
                         <Button variant="secondary" className="bg-green-100 text-green-800 hover:bg-green-200">
@@ -289,6 +283,11 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                 passengerName={selectedPassenger.passenger.fullName}
             />
         )}
+        <CancelTripDialog
+            isOpen={isCancelTripDialogOpen}
+            onClose={() => setIsCancelTripDialogOpen(false)}
+            onSubmit={(data) => handleTripStatusChange('cancelled', data)}
+        />
     </Card>
 )};
 
@@ -441,5 +440,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
