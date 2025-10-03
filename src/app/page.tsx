@@ -4,17 +4,29 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, User, Phone, Car, Calendar, Clock, MapPin, Hash, Sofa } from "lucide-react";
+import { Search, User, Phone, Car, Calendar, Clock, MapPin, Hash, Sofa, XCircle, CheckCircle, Ban } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { tripsDb } from "@/lib/firebase-trips";
 import { db } from "@/lib/firebase";
 import { customerDb } from "@/lib/firebase-customers";
-import { ref, get } from "firebase/database";
+import { ref, get, update, remove, set } from "firebase/database";
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
 
 type Passenger = {
     bookedAt: number;
@@ -63,7 +75,49 @@ const DetailItem = ({ icon, label, value, href }: { icon: React.ReactNode, label
     );
 };
 
-const TripResultCard = ({ trip }: { trip: Trip }) => (
+const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComplete: () => void; }) => {
+    const { toast } = useToast();
+
+    const handleCancelBooking = async (seat: string) => {
+        try {
+            const tripRef = ref(tripsDb, `currentTrips/${trip.id}/offeredSeatsConfig/${seat}`);
+            await set(tripRef, true);
+            toast({ title: "Success", description: "Booking has been cancelled." });
+            onActionComplete();
+        } catch (error: any) {
+            console.error("Failed to cancel booking:", error);
+            toast({ variant: "destructive", title: "Error", description: "Could not cancel booking." });
+        }
+    };
+
+    const handleTripStatusChange = async (newStatus: 'completed' | 'cancelled') => {
+        try {
+            const currentTripRef = ref(tripsDb, `currentTrips/${trip.id}`);
+            const finishedTripRef = ref(tripsDb, `finishedTrips/${trip.id}`);
+
+            const tripSnapshot = await get(currentTripRef);
+            if (tripSnapshot.exists()) {
+                const tripData = tripSnapshot.val();
+                tripData.status = newStatus;
+
+                const updates: { [key: string]: any } = {};
+                updates[`/currentTrips/${trip.id}`] = null; // Remove from current
+                updates[`/finishedTrips/${trip.id}`] = tripData; // Add to finished
+
+                await update(ref(tripsDb), updates);
+
+                toast({ title: "Success", description: `Trip has been marked as ${newStatus}.` });
+                onActionComplete();
+            } else {
+                 toast({ variant: "destructive", title: "Error", description: "Trip not found in current trips." });
+            }
+        } catch (error: any) {
+            console.error(`Failed to mark trip as ${newStatus}:`, error);
+            toast({ variant: "destructive", title: "Error", description: `Could not mark trip as ${newStatus}.` });
+        }
+    };
+
+    return (
     <Card className="shadow-lg">
         <CardHeader>
             <CardTitle className="flex items-center justify-between">
@@ -106,10 +160,36 @@ const TripResultCard = ({ trip }: { trip: Trip }) => (
                     {trip.passengers && trip.passengers.length > 0 ? (
                         trip.passengers.map(pax => (
                              <Card key={pax.userId} className="bg-muted/30">
-                                <CardContent className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                                    <DetailItem icon={<Sofa/>} label="Seat" value={pax.seat.replace('_', ' ')} />
-                                    <DetailItem icon={<User/>} label="Name" value={pax.fullName} href={`/customer-details/${pax.userId}`}/>
-                                    <DetailItem icon={<Phone/>} label="Phone" value={pax.phone} />
+                                <CardContent className="p-4 flex flex-wrap items-center justify-between gap-4">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 flex-grow">
+                                        <DetailItem icon={<Sofa/>} label="Seat" value={pax.seat.replace(/_/g, ' ')} />
+                                        <DetailItem icon={<User/>} label="Name" value={pax.fullName} href={`/customer-details/${pax.userId}`}/>
+                                        <DetailItem icon={<Phone/>} label="Phone" value={pax.phone} />
+                                    </div>
+                                    {trip.status === 'upcoming' && (
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="outline" size="sm" className="bg-red-100 text-red-700 hover:bg-red-200">
+                                                <XCircle className="mr-2 h-4 w-4" />
+                                                Cancel Booking
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    This will cancel the booking for {pax.fullName} on the {pax.seat.replace(/_/g, ' ')} seat. This action cannot be undone.
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Back</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => handleCancelBooking(pax.seat)} className="bg-destructive hover:bg-destructive/90">
+                                                    Confirm Cancellation
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
+                                    )}
                                 </CardContent>
                              </Card>
                         ))
@@ -118,11 +198,11 @@ const TripResultCard = ({ trip }: { trip: Trip }) => (
                     )}
                     <div className="pt-4">
                         <p className="font-medium text-sm mb-2">Available Seats:</p>
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 flex-wrap">
                             {Object.entries(trip.offeredSeatsConfig).map(([seat, status]) => (
                                 status === true && (
                                     <span key={seat} className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded-full capitalize">
-                                        {seat.replace('_', ' ')}
+                                        {seat.replace(/_/g, ' ')}
                                     </span>
                                 )
                             ))}
@@ -132,8 +212,52 @@ const TripResultCard = ({ trip }: { trip: Trip }) => (
                 </div>
             </div>
         </CardContent>
+         {trip.status === 'upcoming' && (
+            <CardFooter className="bg-muted/20 p-4 border-t flex justify-end gap-2">
+                 <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                       <Button variant="destructive">
+                            <Ban className="mr-2 h-4 w-4" />
+                            Cancel Trip
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                            <AlertDialogDescription>This will cancel the entire trip. This action moves the trip to 'finishedTrips' and cannot be undone.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Back</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleTripStatusChange('cancelled')} className="bg-destructive hover:bg-destructive/90">
+                                Confirm Cancellation
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+                <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button variant="secondary" className="bg-green-100 text-green-800 hover:bg-green-200">
+                            <CheckCircle className="mr-2 h-4 w-4" />
+                            Finish Trip
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                            <AlertDialogDescription>This will mark the trip as completed. This action moves the trip to 'finishedTrips' and cannot be undone.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Back</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleTripStatusChange('completed')} className="bg-primary hover:bg-primary/90">
+                                Confirm Completion
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </CardFooter>
+        )}
     </Card>
-);
+)};
 
 export default function Home() {
     const [searchTerm, setSearchTerm] = useState('');
@@ -277,10 +401,12 @@ export default function Home() {
                 <p className="text-center text-muted-foreground py-8">No trip found matching your search term.</p>
             )}
             {tripResults && tripResults.map(trip => (
-                <TripResultCard key={trip.id} trip={trip} />
+                <TripResultCard key={trip.id} trip={trip} onActionComplete={handleSearch} />
             ))}
         </div>
       </main>
     </div>
   );
 }
+
+    
