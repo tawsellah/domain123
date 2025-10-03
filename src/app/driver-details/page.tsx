@@ -8,7 +8,7 @@ import { walletDb } from '@/lib/firebase-wallets';
 import { ref, get, update } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Search, Clock } from 'lucide-react';
+import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Search, Clock, ShieldAlert } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from '@/components/ui/button';
@@ -27,7 +27,7 @@ type Driver = {
   rating?: number;
   walletBalance?: number;
   idPhotoUrl?: string;
-  status?: string;
+  status?: 'active' | 'pending' | 'inactive';
 };
 
 type DriverCardProps = {
@@ -80,13 +80,20 @@ const DriverCard = ({ driver, onApprove }: DriverCardProps) => (
         </div>
           {driver.status && (
               <div className="flex items-center gap-3">
-                  <Clock className="w-5 h-5 text-muted-foreground" />
-                  <span className={`font-bold capitalize ${driver.status === 'active' ? 'text-green-600' : 'text-amber-600'}`}>{driver.status}</span>
+                  {driver.status === 'active' && <ShieldCheck className="w-5 h-5 text-green-500" />}
+                  {driver.status === 'pending' && <Clock className="w-5 h-5 text-amber-500" />}
+                  {driver.status === 'inactive' && <ShieldAlert className="w-5 h-5 text-red-500" />}
+                  <span className={`font-bold capitalize ${
+                      driver.status === 'active' ? 'text-green-600' : 
+                      driver.status === 'pending' ? 'text-amber-600' : 'text-red-600'
+                  }`}>
+                      {driver.status === 'inactive' ? 'Suspended' : driver.status}
+                  </span>
               </div>
           )}
       </CardContent>
     </Link>
-    {onApprove && driver.status !== 'active' && (
+    {onApprove && driver.status === 'pending' && (
       <CardFooter className="p-4 bg-muted/30 border-t">
         <Button onClick={(e) => {
             e.stopPropagation();
@@ -184,7 +191,8 @@ export default function DriverDetails() {
   );
 
   const activeDrivers = filteredDrivers.filter(driver => driver.status === 'active');
-  const waitingListDrivers = filteredDrivers.filter(driver => driver.status !== 'active');
+  const waitingListDrivers = filteredDrivers.filter(driver => driver.status === 'pending');
+  const suspendedDrivers = filteredDrivers.filter(driver => driver.status === 'inactive');
 
 
   if (loading) {
@@ -242,9 +250,10 @@ export default function DriverDetails() {
       </div>
 
       <Tabs defaultValue="active-drivers" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="active-drivers">Active Drivers</TabsTrigger>
           <TabsTrigger value="waiting-list">Waiting List</TabsTrigger>
+          <TabsTrigger value="suspended-drivers">Suspended</TabsTrigger>
         </TabsList>
         <TabsContent value="active-drivers" className="mt-8">
             {activeDrivers.length === 0 && searchTerm ? (
@@ -264,7 +273,18 @@ export default function DriverDetails() {
                 <DriverList drivers={waitingListDrivers} onApprove={handleApproveDriver} />
             )}
         </TabsContent>
+        <TabsContent value="suspended-drivers" className="mt-8">
+             {suspendedDrivers.length === 0 && searchTerm ? (
+                 <p className="text-center text-muted-foreground text-lg">No search results found.</p>
+             ) : suspendedDrivers.length === 0 ? (
+                 <p className="text-center text-muted-foreground text-lg">No drivers are currently suspended.</p>
+            ) : (
+                <DriverList drivers={suspendedDrivers} />
+            )}
+        </TabsContent>
       </Tabs>
     </div>
   );
 }
+
+    

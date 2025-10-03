@@ -5,15 +5,16 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { walletDb } from '@/lib/firebase-wallets';
-import { ref, get, update } from 'firebase/database';
+import { ref, get, update, serverTimestamp } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Calendar, ArrowLeft, BadgeCheck, Clock, ShieldAlert, Pencil } from 'lucide-react';
+import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Calendar, ArrowLeft, BadgeCheck, Clock, ShieldAlert, Pencil, ShieldX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
 import { EditDriverForm, DriverFormData } from '@/components/EditDriverForm';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 
 type Driver = {
@@ -30,7 +31,7 @@ type Driver = {
   rating?: number;
   walletBalance?: number;
   idPhotoUrl?: string;
-  status?: string;
+  status?: 'active' | 'pending' | 'inactive';
   createdAt?: number;
   idNumber?: string;
   secondaryPhone?: string;
@@ -40,6 +41,7 @@ type Driver = {
       click: boolean;
       clickCode: string;
   }
+  blockExpiresAt?: number;
 };
 
 const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: string, value: string | number | undefined | null }) => (
@@ -92,6 +94,13 @@ export default function DriverDetailPage() {
     };
 
     useEffect(() => {
+        // Auto-unblock logic
+        if (driver?.status === 'inactive' && driver.blockExpiresAt && driver.blockExpiresAt < Date.now()) {
+            handleUnblockDriver();
+        }
+    }, [driver]);
+
+    useEffect(() => {
         fetchDriver();
     }, [driverId]);
 
@@ -125,6 +134,66 @@ export default function DriverDetailPage() {
                 title: 'Error',
                 description: err.message || 'Failed to update driver details.',
             });
+        }
+    };
+
+    const handleBlockDriver = async (duration: '1d' | '3d' | '1w' | '1m' | 'permanent') => {
+        if (!driverId) return;
+
+        let blockExpiresAt: number | null = null;
+        const now = new Date();
+
+        switch(duration) {
+            case '1d': blockExpiresAt = now.setDate(now.getDate() + 1); break;
+            case '3d': blockExpiresAt = now.setDate(now.getDate() + 3); break;
+            case '1w': blockExpiresAt = now.setDate(now.getDate() + 7); break;
+            case '1m': blockExpiresAt = now.setMonth(now.getMonth() + 1); break;
+            case 'permanent': blockExpiresAt = new Date().setFullYear(9999); break; // A far future date
+        }
+
+        try {
+            const driverRef = ref(db, `users/${driverId}`);
+            await update(driverRef, {
+                status: 'inactive',
+                blockReason: `Blocked for ${duration}`, // Generic reason for now
+                blockExpiresAt: blockExpiresAt,
+            });
+            toast({
+                title: 'Driver Blocked',
+                description: `${driver?.fullName} has been blocked.`,
+            });
+            await fetchDriver();
+        } catch (err: any) {
+            console.error('Error blocking driver: ', err);
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Failed to block driver.',
+            })
+        }
+    };
+    
+    const handleUnblockDriver = async () => {
+        if (!driverId) return;
+        try {
+            const driverRef = ref(db, `users/${driverId}`);
+            await update(driverRef, {
+                status: 'active',
+                blockReason: null,
+                blockExpiresAt: null,
+            });
+            toast({
+                title: 'Driver Unblocked',
+                description: `${driver?.fullName} has been reactivated.`,
+            });
+            await fetchDriver();
+        } catch (err: any) {
+             console.error('Error unblocking driver: ', err);
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Failed to unblock driver.',
+            })
         }
     };
 
@@ -188,8 +257,10 @@ export default function DriverDetailPage() {
                 return <BadgeCheck className="text-green-500" />;
             case 'pending':
                 return <Clock className="text-amber-500" />;
-            default:
+            case 'inactive':
                 return <ShieldAlert className="text-red-500" />;
+            default:
+                return <ShieldAlert className="text-gray-500" />;
         }
     }
 
@@ -203,12 +274,12 @@ export default function DriverDetailPage() {
 
                 <Card className="overflow-hidden shadow-xl">
                     <CardHeader className="bg-background border-b p-6">
-                        <div className="flex flex-col md:flex-row items-center gap-6 text-center md:text-left">
+                        <div className="flex flex-col md:flex-row items-start gap-6">
                             <Avatar className="h-32 w-32 border-4 border-primary shadow-md">
                                 <AvatarImage src={driver.idPhotoUrl} alt={driver.fullName} />
                                 <AvatarFallback><User size={64}/></AvatarFallback>
                             </Avatar>
-                            <div className="flex-grow">
+                            <div className="flex-grow text-center md:text-left">
                                 <CardTitle className="text-3xl font-bold">{driver.fullName}</CardTitle>
                                 <CardDescription className="text-lg text-muted-foreground">{driver.email}</CardDescription>
                                 <div className="flex items-center justify-center md:justify-start gap-4 mt-2">
@@ -222,22 +293,50 @@ export default function DriverDetailPage() {
                                     </div>
                                 </div>
                             </div>
-                             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-                                <DialogTrigger asChild>
-                                    <Button variant="outline" size="lg">
-                                        <Pencil className="mr-2 h-4 w-4" /> Edit
+                            <div className='flex flex-col md:flex-row gap-2'>
+                                <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+                                    <DialogTrigger asChild>
+                                        <Button variant="outline" size="lg">
+                                            <Pencil className="mr-2 h-4 w-4" /> Edit
+                                        </Button>
+                                    </DialogTrigger>
+                                    <DialogContent className="sm:max-w-[600px]">
+                                        <DialogHeader>
+                                            <DialogTitle>Edit Driver Details</DialogTitle>
+                                        </DialogHeader>
+                                        {driver && <EditDriverForm driver={driver} onSubmit={handleUpdateDriver} />}
+                                    </DialogContent>
+                                </Dialog>
+                                {driver.status === 'inactive' ? (
+                                     <Button onClick={handleUnblockDriver} variant="secondary" size="lg">
+                                        <BadgeCheck className="mr-2 h-4 w-4" /> Unblock
                                     </Button>
-                                </DialogTrigger>
-                                <DialogContent className="sm:max-w-[600px]">
-                                    <DialogHeader>
-                                        <DialogTitle>Edit Driver Details</DialogTitle>
-                                    </DialogHeader>
-                                    {driver && <EditDriverForm driver={driver} onSubmit={handleUpdateDriver} />}
-                                </DialogContent>
-                            </Dialog>
+                                ) : (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="destructive" size="lg">
+                                            <ShieldX className="mr-2 h-4 w-4" /> Block
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onClick={() => handleBlockDriver('1d')}>Block for 1 Day</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleBlockDriver('3d')}>Block for 3 Days</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleBlockDriver('1w')}>Block for 1 Week</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleBlockDriver('1m')}>Block for 1 Month</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleBlockDriver('permanent')} className="text-destructive">Block Permanently</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                                )}
+                             </div>
                         </div>
                     </CardHeader>
                     <CardContent className="p-6 md:p-8">
+                        {driver.status === 'inactive' && driver.blockExpiresAt && (
+                            <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-800">
+                                <p className="font-bold">Driver Suspended</p>
+                                <p>This driver's account is suspended until: {new Date(driver.blockExpiresAt).getFullYear() === 9999 ? 'Permanent' : new Date(driver.blockExpiresAt).toLocaleString()}</p>
+                            </div>
+                        )}
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
                             <h3 className="text-xl font-semibold col-span-full border-b pb-2 mb-2">Personal Information</h3>
                             <DetailItem icon={<User />} label="Full Name" value={driver.fullName} />
@@ -288,3 +387,5 @@ export default function DriverDetailPage() {
         </div>
     );
 }
+
+    
