@@ -119,17 +119,23 @@ export default function AlertsPage() {
   };
 
   const handleDriverValueChange = (field: keyof PopupConfig, value: any) => {
-    let finalValue = value;
-    if (value instanceof Date) finalValue = value.getTime();
-    else if (value === null && (field === 'startDate' || field === 'endDate')) finalValue = null;
-    setDriverConfig(prev => prev ? {...prev, [field]: finalValue} : null);
+    setDriverConfig(prev => {
+        if (!prev) return null;
+        let finalValue = value;
+        if (value instanceof Date) finalValue = value.getTime();
+        else if (value === null && (field === 'startDate' || field === 'endDate')) finalValue = null;
+        return { ...prev, [field]: finalValue };
+    });
   };
   
   const handleCustomerValueChange = (field: keyof PopupConfig, value: any) => {
-      let finalValue = value;
-      if (value instanceof Date) finalValue = value.getTime();
-      else if (value === null && (field === 'startDate' || field === 'endDate')) finalValue = null;
-      setCustomerConfig(prev => prev ? {...prev, [field]: finalValue} : null);
+    setCustomerConfig(prev => {
+        if (!prev) return null;
+        let finalValue = value;
+        if (value instanceof Date) finalValue = value.getTime();
+        else if (value === null && (field === 'startDate' || field === 'endDate')) finalValue = null;
+        return { ...prev, [field]: finalValue };
+    });
   };
 
   if (loading || !driverConfig || !customerConfig) {
@@ -237,9 +243,9 @@ export default function AlertsPage() {
                 </div>
 
                 <div className="space-y-2">
-                <Label htmlFor="title">Title</Label>
+                <Label htmlFor={`${audience}-title`}>Title</Label>
                 <Input
-                    id="title"
+                    id={`${audience}-title`}
                     value={config.title}
                     onChange={(e) => handleValueChange('title', e.target.value)}
                     placeholder="e.g., Update Available"
@@ -247,9 +253,9 @@ export default function AlertsPage() {
                 </div>
                 
                 <div className="space-y-2">
-                <Label htmlFor="body-text">Body Text</Label>
+                <Label htmlFor={`${audience}-body-text`}>Body Text</Label>
                 <Textarea
-                    id="body-text"
+                    id={`${audience}-body-text`}
                     value={config.bodyText}
                     onChange={(e) => handleValueChange('bodyText', e.target.value)}
                     placeholder="Describe the update..."
@@ -258,9 +264,9 @@ export default function AlertsPage() {
                 </div>
                 
                 <div className="space-y-2">
-                <Label htmlFor="cta-text">CTA Button Text</Label>
+                <Label htmlFor={`${audience}-cta-text`}>CTA Button Text</Label>
                 <Input
-                    id="cta-text"
+                    id={`${audience}-cta-text`}
                     value={config.ctaText}
                     onChange={(e) => handleValueChange('ctaText', e.target.value)}
                     placeholder="e.g., Update Now"
@@ -268,9 +274,9 @@ export default function AlertsPage() {
                 </div>
 
                 <div className="space-y-2">
-                <Label htmlFor="cta-link">CTA Button Link</Label>
+                <Label htmlFor={`${audience}-cta-link`}>CTA Button Link</Label>
                 <Input
-                    id="cta-link"
+                    id={`${audience}-cta-link`}
                     type="url"
                     value={config.ctaLink}
                     onChange={(e) => handleValueChange('ctaLink', e.target.value)}
@@ -280,11 +286,11 @@ export default function AlertsPage() {
 
                 <div className="flex items-center justify-between rounded-lg border p-4">
                     <div>
-                        <Label htmlFor="show-close-button">Show Close Button</Label>
+                        <Label htmlFor={`${audience}-show-close-button`}>Show Close Button</Label>
                         <p className="text-sm text-muted-foreground">Allow users to dismiss the popup.</p>
                     </div>
                     <Switch
-                        id="show-close-button"
+                        id={`${audience}-show-close-button`}
                         checked={config.showCloseButton}
                         onCheckedChange={(checked) => handleValueChange('showCloseButton', checked)}
                     />
@@ -372,3 +378,5 @@ export default function AlertsPage() {
     </div>
   );
 }
+
+    
