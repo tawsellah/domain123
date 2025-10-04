@@ -30,7 +30,8 @@ const DEFAULT_INFO: AppInfo = {
 
 
 export default function Management() {
-  const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [driverAppInfo, setDriverAppInfo] = useState<AppInfo | null>(null);
+  const [customerAppInfo, setCustomerAppInfo] = useState<AppInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
@@ -39,15 +40,17 @@ export default function Management() {
     const fetchInfo = async () => {
         setLoading(true);
         try {
-            // We'll assume for now that driver and customer app info are the same
-            // and read from the driver DB as the source of truth.
-            const appInfoRef = ref(db, 'appInfo');
-            const snapshot = await get(appInfoRef);
-            if (snapshot.exists()) {
-                setAppInfo(snapshot.val());
-            } else {
-                setAppInfo(DEFAULT_INFO);
-            }
+            const driverAppInfoRef = ref(db, 'appInfo');
+            const customerAppInfoRef = ref(customerDb, 'appInfo');
+
+            const [driverSnapshot, customerSnapshot] = await Promise.all([
+                get(driverAppInfoRef),
+                get(customerAppInfoRef)
+            ]);
+
+            setDriverAppInfo(driverSnapshot.exists() ? driverSnapshot.val() : DEFAULT_INFO);
+            setCustomerAppInfo(customerSnapshot.exists() ? customerSnapshot.val() : DEFAULT_INFO);
+
         } catch (err) {
             console.error("Error fetching app info:", err);
             toast({
@@ -55,7 +58,8 @@ export default function Management() {
                 title: 'Error',
                 description: 'Failed to fetch app information.',
             });
-            setAppInfo(DEFAULT_INFO);
+            setDriverAppInfo(DEFAULT_INFO);
+            setCustomerAppInfo(DEFAULT_INFO);
         } finally {
             setLoading(false);
         }
@@ -65,16 +69,15 @@ export default function Management() {
 
 
   const handleSave = async () => {
-    if (!appInfo) return;
+    if (!driverAppInfo || !customerAppInfo) return;
     setSaving(true);
     try {
         const driverAppInfoRef = ref(db, 'appInfo');
         const customerAppInfoRef = ref(customerDb, 'appInfo');
         
-        // Save to both databases
         await Promise.all([
-            set(driverAppInfoRef, appInfo),
-            set(customerAppInfoRef, appInfo)
+            set(driverAppInfoRef, driverAppInfo),
+            set(customerAppInfoRef, customerAppInfo)
         ]);
 
         toast({
@@ -93,11 +96,49 @@ export default function Management() {
     }
   };
 
-  const handleInputChange = (field: keyof AppInfo, value: string) => {
-    setAppInfo(prev => prev ? { ...prev, [field]: value } : null);
+  const handleDriverInputChange = (field: keyof AppInfo, value: string) => {
+    setDriverAppInfo(prev => prev ? { ...prev, [field]: value } : null);
   };
   
-  if (loading || !appInfo) {
+  const handleCustomerInputChange = (field: keyof AppInfo, value: string) => {
+    setCustomerAppInfo(prev => prev ? { ...prev, [field]: value } : null);
+  };
+  
+  const renderInfoCard = (
+      title: string,
+      description: string,
+      appInfo: AppInfo,
+      handler: (field: keyof AppInfo, value: string) => void
+  ) => {
+      return (
+        <Card>
+            <CardHeader>
+                <CardTitle>{title}</CardTitle>
+                <CardDescription>{description}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <Label htmlFor={`${title}-app-name`}>App Name</Label>
+                    <Input id={`${title}-app-name`} value={appInfo.appName} onChange={e => handler('appName', e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor={`${title}-package-name`}>Package Name</Label>
+                    <Input id={`${title}-package-name`} value={appInfo.packageName} onChange={e => handler('packageName', e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor={`${title}-version-code`}>Version Code</Label>
+                    <Input id={`${title}-version-code`} value={appInfo.versionCode} onChange={e => handler('versionCode', e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor={`${title}-version-name`}>Version Name</Label>
+                    <Input id={`${title}-version-name`} value={appInfo.versionName} onChange={e => handler('versionName', e.target.value)} />
+                </div>
+            </CardContent>
+        </Card>
+      )
+  }
+
+  if (loading || !driverAppInfo || !customerAppInfo) {
       return (
           <div className="container mx-auto p-4 md:p-8">
               <div className="flex justify-between items-center mb-8">
@@ -107,6 +148,7 @@ export default function Management() {
                     <Skeleton className="h-10 w-24" />
                 </div>
             </div>
+            <div className="space-y-8">
              <Card>
                 <CardHeader>
                     <Skeleton className="h-8 w-40" />
@@ -119,6 +161,19 @@ export default function Management() {
                     <Skeleton className="h-10 w-full" />
                 </CardContent>
              </Card>
+             <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-40" />
+                    <Skeleton className="h-4 w-64 mt-2" />
+                </CardHeader>
+                <CardContent className="grid md:grid-cols-2 gap-6">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                </CardContent>
+             </Card>
+             </div>
           </div>
       )
   }
@@ -136,37 +191,25 @@ export default function Management() {
             </Button>
             <Button onClick={handleSave} disabled={saving}>
                 <Save className="mr-2 h-4 w-4" />
-                {saving ? 'Saving...' : 'Save'}
+                {saving ? 'Saving...' : 'Save All'}
             </Button>
         </div>
       </div>
-
-      <Card>
-        <CardHeader>
-            <CardTitle>About App</CardTitle>
-            <CardDescription>
-                Edit the information for the driver and customer mobile apps.
-            </CardDescription>
-        </CardHeader>
-        <CardContent className="grid md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-                <Label htmlFor="app-name">App Name</Label>
-                <Input id="app-name" value={appInfo.appName} onChange={e => handleInputChange('appName', e.target.value)} />
-            </div>
-             <div className="space-y-2">
-                <Label htmlFor="package-name">Package Name</Label>
-                <Input id="package-name" value={appInfo.packageName} onChange={e => handleInputChange('packageName', e.target.value)} />
-            </div>
-             <div className="space-y-2">
-                <Label htmlFor="version-code">Version Code</Label>
-                <Input id="version-code" value={appInfo.versionCode} onChange={e => handleInputChange('versionCode', e.target.value)} />
-            </div>
-             <div className="space-y-2">
-                <Label htmlFor="version-name">Version Name</Label>
-                <Input id="version-name" value={appInfo.versionName} onChange={e => handleInputChange('versionName', e.target.value)} />
-            </div>
-        </CardContent>
-      </Card>
+        
+      <div className="space-y-8">
+        {driverAppInfo && renderInfoCard(
+            "Driver App Information",
+            "Edit the information for the driver mobile app.",
+            driverAppInfo,
+            handleDriverInputChange
+        )}
+         {customerAppInfo && renderInfoCard(
+            "Customer App Information",
+            "Edit the information for the customer mobile app.",
+            customerAppInfo,
+            handleCustomerInputChange
+        )}
+      </div>
 
     </div>
   );
