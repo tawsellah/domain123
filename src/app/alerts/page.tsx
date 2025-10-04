@@ -307,12 +307,6 @@ export default function AlertsPage() {
           <p className="text-muted-foreground">Control the update notification popup for your users.</p>
         </div>
         <div className="flex gap-2">
-            <Button asChild variant="outline">
-                <Link href="/">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Home
-                </Link>
-            </Button>
           <Button onClick={handleSave} disabled={saving}>
             <Save className="mr-2 h-4 w-4" />
             {saving ? 'Saving...' : 'Save All Configurations'}
@@ -375,8 +369,14 @@ export default function AlertsPage() {
             </CardContent>
         </Card>
       </div>
+      <div className="flex justify-center mt-8">
+        <Button asChild variant="outline">
+            <Link href="/">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to Home
+            </Link>
+        </Button>
+      </div>
     </div>
   );
 }
-
-    
