@@ -56,7 +56,6 @@ export default function AlertsPage() {
   const { toast } = useToast();
 
   const activeConfig = activeTab === 'drivers' ? driverConfig : customerConfig;
-  const setActiveConfig = activeTab === 'drivers' ? setDriverConfig : setCustomerConfig;
 
   useEffect(() => {
     const fetchConfig = async () => {
@@ -118,19 +117,6 @@ export default function AlertsPage() {
         setSaving(false);
     }
   };
-
-  const handleInputChange = (field: keyof PopupConfig, value: string | boolean | Date | null) => {
-    let finalValue = value;
-    if (value instanceof Date) {
-        finalValue = value.getTime();
-    } else if (value === null && (field === 'startDate' || field === 'endDate')) {
-        finalValue = null;
-    }
-    setActiveConfig((prev) => (prev ? { ...prev, [field]: finalValue } : null));
-  };
-  
-  const selectedStartDate = activeConfig?.startDate ? new Date(activeConfig.startDate) : null;
-  const selectedEndDate = activeConfig?.endDate ? new Date(activeConfig.endDate) : null;
 
   if (loading || !driverConfig || !customerConfig) {
     return (
@@ -378,3 +364,5 @@ export default function AlertsPage() {
     </div>
   );
 }
+
+    
