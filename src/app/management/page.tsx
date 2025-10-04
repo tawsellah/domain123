@@ -14,13 +14,16 @@ import { customerDb } from '@/lib/firebase-customers';
 import { ref, get, set } from 'firebase/database';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 type AppInfo = {
     appName: string;
     packageName: string;
     versionCode: string;
     versionName: string;
-    splashScreen: string;
+    splashScreenType: 'url' | 'html';
+    splashScreenContent: string;
+    splashScreenDuration: number;
 };
 
 const DEFAULT_INFO: AppInfo = {
@@ -28,7 +31,9 @@ const DEFAULT_INFO: AppInfo = {
     packageName: 'com.tawsellah.app',
     versionCode: '1',
     versionName: '1.0.0',
-    splashScreen: '',
+    splashScreenType: 'url',
+    splashScreenContent: '',
+    splashScreenDuration: 3000,
 };
 
 
@@ -43,8 +48,11 @@ export default function Management() {
     const fetchInfo = async () => {
         setLoading(true);
         try {
-            const driverPaths = ['appName', 'packageName', 'versionCode', 'versionName', 'splashScreen'].map(p => ref(db, p));
-            const customerPaths = ['appName', 'packageName', 'versionCode', 'versionName', 'splashScreen'].map(p => ref(customerDb, p));
+            const driverKeys: (keyof AppInfo)[] = ['appName', 'packageName', 'versionCode', 'versionName', 'splashScreenType', 'splashScreenContent', 'splashScreenDuration'];
+            const customerKeys: (keyof AppInfo)[] = ['appName', 'packageName', 'versionCode', 'versionName', 'splashScreenType', 'splashScreenContent', 'splashScreenDuration'];
+            
+            const driverPaths = driverKeys.map(p => ref(db, p));
+            const customerPaths = customerKeys.map(p => ref(customerDb, p));
             
             const [driverSnapshots, customerSnapshots] = await Promise.all([
                 Promise.all(driverPaths.map(p => get(p))),
@@ -52,19 +60,23 @@ export default function Management() {
             ]);
 
             const driverData: AppInfo = {
-                appName: driverSnapshots[0].val() || DEFAULT_INFO.appName,
-                packageName: driverSnapshots[1].val() || DEFAULT_INFO.packageName,
-                versionCode: driverSnapshots[2].val() || DEFAULT_INFO.versionCode,
-                versionName: driverSnapshots[3].val() || DEFAULT_INFO.versionName,
-                splashScreen: driverSnapshots[4].val() || DEFAULT_INFO.splashScreen,
+                appName: driverSnapshots[0].val() ?? DEFAULT_INFO.appName,
+                packageName: driverSnapshots[1].val() ?? DEFAULT_INFO.packageName,
+                versionCode: driverSnapshots[2].val() ?? DEFAULT_INFO.versionCode,
+                versionName: driverSnapshots[3].val() ?? DEFAULT_INFO.versionName,
+                splashScreenType: driverSnapshots[4].val() ?? DEFAULT_INFO.splashScreenType,
+                splashScreenContent: driverSnapshots[5].val() ?? DEFAULT_INFO.splashScreenContent,
+                splashScreenDuration: driverSnapshots[6].val() ?? DEFAULT_INFO.splashScreenDuration,
             };
 
              const customerData: AppInfo = {
-                appName: customerSnapshots[0].val() || DEFAULT_INFO.appName,
-                packageName: customerSnapshots[1].val() || DEFAULT_INFO.packageName,
-                versionCode: customerSnapshots[2].val() || DEFAULT_INFO.versionCode,
-                versionName: customerSnapshots[3].val() || DEFAULT_INFO.versionName,
-                splashScreen: customerSnapshots[4].val() || DEFAULT_INFO.splashScreen,
+                appName: customerSnapshots[0].val() ?? DEFAULT_INFO.appName,
+                packageName: customerSnapshots[1].val() ?? DEFAULT_INFO.packageName,
+                versionCode: customerSnapshots[2].val() ?? DEFAULT_INFO.versionCode,
+                versionName: customerSnapshots[3].val() ?? DEFAULT_INFO.versionName,
+                splashScreenType: customerSnapshots[4].val() ?? DEFAULT_INFO.splashScreenType,
+                splashScreenContent: customerSnapshots[5].val() ?? DEFAULT_INFO.splashScreenContent,
+                splashScreenDuration: customerSnapshots[6].val() ?? DEFAULT_INFO.splashScreenDuration,
             };
 
             setDriverAppInfo(driverData);
@@ -117,11 +129,11 @@ export default function Management() {
     }
   };
 
-  const handleDriverInputChange = (field: keyof AppInfo, value: string) => {
+  const handleDriverInputChange = (field: keyof AppInfo, value: string | number) => {
     setDriverAppInfo(prev => prev ? { ...prev, [field]: value } : null);
   };
   
-  const handleCustomerInputChange = (field: keyof AppInfo, value: string) => {
+  const handleCustomerInputChange = (field: keyof AppInfo, value: string | number) => {
     setCustomerAppInfo(prev => prev ? { ...prev, [field]: value } : null);
   };
   
@@ -153,6 +165,59 @@ export default function Management() {
                 <div className="space-y-2">
                     <Label htmlFor={`${title}-version-name`}>Version Name</Label>
                     <Input id={`${title}-version-name`} value={appInfo.versionName} onChange={e => handler('versionName', e.target.value)} />
+                </div>
+            </CardContent>
+        </Card>
+      )
+  }
+
+  const renderSplashScreenCard = (
+    title: string,
+    appInfo: AppInfo,
+    handler: (field: keyof AppInfo, value: string | number) => void
+  ) => {
+      return (
+        <Card>
+            <CardHeader>
+                <CardTitle>{title} Splash Screen</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                 <div className="space-y-2">
+                    <Label>Splash Screen Type</Label>
+                    <RadioGroup 
+                        value={appInfo.splashScreenType} 
+                        onValueChange={(value: 'url' | 'html') => handler('splashScreenType', value)}
+                        className="flex gap-4"
+                    >
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="url" id={`${title}-type-url`} />
+                            <Label htmlFor={`${title}-type-url`}>URL</Label>
+                        </div>
+                         <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="html" id={`${title}-type-html`} />
+                            <Label htmlFor={`${title}-type-html`}>HTML</Label>
+                        </div>
+                    </RadioGroup>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor={`${title}-splash-content`}>Splash Screen Content</Label>
+                    <Textarea 
+                        id={`${title}-splash-content`}
+                        value={appInfo.splashScreenContent} 
+                        onChange={e => handler('splashScreenContent', e.target.value)} 
+                        placeholder={appInfo.splashScreenType === 'url' ? 'https://example.com/splash.png' : '<div>...</div>'}
+                        rows={4}
+                    />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor={`${title}-splash-duration`}>Splash Screen Duration (ms)</Label>
+                    <Input 
+                        id={`${title}-splash-duration`}
+                        type="number"
+                        value={appInfo.splashScreenDuration} 
+                        onChange={e => handler('splashScreenDuration', parseInt(e.target.value, 10))} 
+                        placeholder="e.g., 3000"
+                    />
                 </div>
             </CardContent>
         </Card>
@@ -230,34 +295,18 @@ export default function Management() {
             customerAppInfo,
             handleCustomerInputChange
         )}
-        <Card>
-            <CardHeader>
-                <CardTitle>Splash Screen</CardTitle>
-                <CardDescription>Set a URL or HTML code for the splash screen of each app.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                    <Label htmlFor="driver-splash-screen">Driver App Splash Screen</Label>
-                    <Textarea 
-                        id="driver-splash-screen" 
-                        value={driverAppInfo.splashScreen} 
-                        onChange={e => handleDriverInputChange('splashScreen', e.target.value)} 
-                        placeholder="Enter URL or HTML code"
-                        rows={4}
-                    />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="customer-splash-screen">Customer App Splash Screen</Label>
-                    <Textarea 
-                        id="customer-splash-screen" 
-                        value={customerAppInfo.splashScreen} 
-                        onChange={e => handleCustomerInputChange('splashScreen', e.target.value)} 
-                        placeholder="Enter URL or HTML code"
-                        rows={4}
-                    />
-                </div>
-            </CardContent>
-        </Card>
+        <div className="grid md:grid-cols-2 gap-8">
+            {driverAppInfo && renderSplashScreenCard(
+                "Driver App",
+                driverAppInfo,
+                handleDriverInputChange
+            )}
+            {customerAppInfo && renderSplashScreenCard(
+                "Customer App",
+                customerAppInfo,
+                handleCustomerInputChange
+            )}
+        </div>
       </div>
 
     </div>
