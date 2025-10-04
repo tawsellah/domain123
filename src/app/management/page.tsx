@@ -13,12 +13,14 @@ import { db } from '@/lib/firebase';
 import { customerDb } from '@/lib/firebase-customers';
 import { ref, get, set } from 'firebase/database';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 
 type AppInfo = {
     appName: string;
     packageName: string;
     versionCode: string;
     versionName: string;
+    splashScreen: string;
 };
 
 const DEFAULT_INFO: AppInfo = {
@@ -26,6 +28,7 @@ const DEFAULT_INFO: AppInfo = {
     packageName: 'com.tawsellah.app',
     versionCode: '1',
     versionName: '1.0.0',
+    splashScreen: '',
 };
 
 
@@ -40,8 +43,8 @@ export default function Management() {
     const fetchInfo = async () => {
         setLoading(true);
         try {
-            const driverPaths = ['appName', 'packageName', 'versionCode', 'versionName'].map(p => ref(db, p));
-            const customerPaths = ['appName', 'packageName', 'versionCode', 'versionName'].map(p => ref(customerDb, p));
+            const driverPaths = ['appName', 'packageName', 'versionCode', 'versionName', 'splashScreen'].map(p => ref(db, p));
+            const customerPaths = ['appName', 'packageName', 'versionCode', 'versionName', 'splashScreen'].map(p => ref(customerDb, p));
             
             const [driverSnapshots, customerSnapshots] = await Promise.all([
                 Promise.all(driverPaths.map(p => get(p))),
@@ -53,6 +56,7 @@ export default function Management() {
                 packageName: driverSnapshots[1].val() || DEFAULT_INFO.packageName,
                 versionCode: driverSnapshots[2].val() || DEFAULT_INFO.versionCode,
                 versionName: driverSnapshots[3].val() || DEFAULT_INFO.versionName,
+                splashScreen: driverSnapshots[4].val() || DEFAULT_INFO.splashScreen,
             };
 
              const customerData: AppInfo = {
@@ -60,6 +64,7 @@ export default function Management() {
                 packageName: customerSnapshots[1].val() || DEFAULT_INFO.packageName,
                 versionCode: customerSnapshots[2].val() || DEFAULT_INFO.versionCode,
                 versionName: customerSnapshots[3].val() || DEFAULT_INFO.versionName,
+                splashScreen: customerSnapshots[4].val() || DEFAULT_INFO.splashScreen,
             };
 
             setDriverAppInfo(driverData);
@@ -225,6 +230,34 @@ export default function Management() {
             customerAppInfo,
             handleCustomerInputChange
         )}
+        <Card>
+            <CardHeader>
+                <CardTitle>Splash Screen</CardTitle>
+                <CardDescription>Set a URL or HTML code for the splash screen of each app.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <Label htmlFor="driver-splash-screen">Driver App Splash Screen</Label>
+                    <Textarea 
+                        id="driver-splash-screen" 
+                        value={driverAppInfo.splashScreen} 
+                        onChange={e => handleDriverInputChange('splashScreen', e.target.value)} 
+                        placeholder="Enter URL or HTML code"
+                        rows={4}
+                    />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="customer-splash-screen">Customer App Splash Screen</Label>
+                    <Textarea 
+                        id="customer-splash-screen" 
+                        value={customerAppInfo.splashScreen} 
+                        onChange={e => handleCustomerInputChange('splashScreen', e.target.value)} 
+                        placeholder="Enter URL or HTML code"
+                        rows={4}
+                    />
+                </div>
+            </CardContent>
+        </Card>
       </div>
 
     </div>
