@@ -40,16 +40,30 @@ export default function Management() {
     const fetchInfo = async () => {
         setLoading(true);
         try {
-            const driverAppInfoRef = ref(db, 'appInfo');
-            const customerAppInfoRef = ref(customerDb, 'appInfo');
-
-            const [driverSnapshot, customerSnapshot] = await Promise.all([
-                get(driverAppInfoRef),
-                get(customerAppInfoRef)
+            const driverPaths = ['appName', 'packageName', 'versionCode', 'versionName'].map(p => ref(db, p));
+            const customerPaths = ['appName', 'packageName', 'versionCode', 'versionName'].map(p => ref(customerDb, p));
+            
+            const [driverSnapshots, customerSnapshots] = await Promise.all([
+                Promise.all(driverPaths.map(p => get(p))),
+                Promise.all(customerPaths.map(p => get(p)))
             ]);
 
-            setDriverAppInfo(driverSnapshot.exists() ? driverSnapshot.val() : DEFAULT_INFO);
-            setCustomerAppInfo(customerSnapshot.exists() ? customerSnapshot.val() : DEFAULT_INFO);
+            const driverData: AppInfo = {
+                appName: driverSnapshots[0].val() || DEFAULT_INFO.appName,
+                packageName: driverSnapshots[1].val() || DEFAULT_INFO.packageName,
+                versionCode: driverSnapshots[2].val() || DEFAULT_INFO.versionCode,
+                versionName: driverSnapshots[3].val() || DEFAULT_INFO.versionName,
+            };
+
+             const customerData: AppInfo = {
+                appName: customerSnapshots[0].val() || DEFAULT_INFO.appName,
+                packageName: customerSnapshots[1].val() || DEFAULT_INFO.packageName,
+                versionCode: customerSnapshots[2].val() || DEFAULT_INFO.versionCode,
+                versionName: customerSnapshots[3].val() || DEFAULT_INFO.versionName,
+            };
+
+            setDriverAppInfo(driverData);
+            setCustomerAppInfo(customerData);
 
         } catch (err) {
             console.error("Error fetching app info:", err);
@@ -72,13 +86,15 @@ export default function Management() {
     if (!driverAppInfo || !customerAppInfo) return;
     setSaving(true);
     try {
-        const driverAppInfoRef = ref(db, 'appInfo');
-        const customerAppInfoRef = ref(customerDb, 'appInfo');
+        const driverPromises = Object.entries(driverAppInfo).map(([key, value]) => {
+            return set(ref(db, key), value);
+        });
         
-        await Promise.all([
-            set(driverAppInfoRef, driverAppInfo),
-            set(customerAppInfoRef, customerAppInfo)
-        ]);
+        const customerPromises = Object.entries(customerAppInfo).map(([key, value]) => {
+            return set(ref(customerDb, key), value);
+        });
+        
+        await Promise.all([...driverPromises, ...customerPromises]);
 
         toast({
             title: 'Success',
