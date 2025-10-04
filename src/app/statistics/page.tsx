@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, SlidersHorizontal, X, FileDown } from "lucide-react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DatePickerWithRangeFilter } from "@/components/DatePickerWithRangeFilter";
+import * as XLSX from 'xlsx';
 
 
 type FilterState = {
@@ -199,6 +200,77 @@ export default function Statistics() {
         setFilters({});
         setResults([]);
         // This is a simple reset. A more robust solution might involve resetting form elements individually.
+    };
+
+    const handleExport = () => {
+        if (results.length === 0) {
+            toast({
+                variant: 'destructive',
+                title: 'No data to export',
+                description: 'Please apply filters to get data first.',
+            });
+            return;
+        }
+
+        const flattenedData = results.flatMap(trip => {
+            const baseTripData = {
+                'Trip ID': trip.id,
+                'Trip Ref Number': trip.tripReferenceNumber,
+                'Start Point': trip.startPoint,
+                'Destination': trip.destination,
+                'Meeting Point': trip.meetingPoint,
+                'Departure Time': new Date(trip.dateTime).toLocaleString(),
+                'Arrival Time': trip.expectedArrivalTime,
+                'Price Per Passenger (JOD)': trip.pricePerPassenger,
+                'Trip Status': trip.status,
+                'Cancellation Reason': trip.cancellationReason || 'N/A',
+                'Driver ID': trip.driverId,
+                'Driver Name': trip.driver?.fullName,
+                'Driver Phone': trip.driver?.phone,
+                'Driver Rating': trip.driver?.rating,
+                'Driver Trips Count': trip.driver?.tripsCount,
+                'Driver Wallet Balance (JOD)': trip.driver?.walletBalance,
+                'Vehicle Type': trip.driver?.vehicleType,
+                'Vehicle Color': trip.driver?.vehicleColor,
+                'Vehicle Year': trip.driver?.vehicleYear,
+                'Vehicle Plate': trip.driver?.vehiclePlateNumber,
+            };
+
+            if (trip.passengers.length === 0) {
+                return [{
+                    ...baseTripData,
+                    'Passenger ID': 'N/A',
+                    'Passenger Name': 'N/A',
+                    'Passenger Phone': 'N/A',
+                    'Passenger Gender': 'N/A',
+                    'Booked Seat': 'N/A',
+                    'Payment Method': 'N/A',
+                }];
+            }
+
+            return trip.passengers.map((p: any) => ({
+                ...baseTripData,
+                'Passenger ID': p.userId,
+                'Passenger Name': p.fullName,
+                'Passenger Phone': p.phone,
+                'Passenger Gender': p.gender,
+                'Booked Seat': p.selectedStop,
+                'Payment Method': p.paymentType,
+            }));
+        });
+        
+        const worksheet = XLSX.utils.json_to_sheet(flattenedData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Statistics Report');
+
+        // Set column widths
+        const columnWidths = Object.keys(flattenedData[0] || {}).map(key => ({
+            wch: key.length > 20 ? key.length : 20 // min width of 20 chars
+        }));
+        worksheet['!cols'] = columnWidths;
+
+        XLSX.writeFile(workbook, 'Tawsellah_Statistics_Report.xlsx');
+         toast({ title: 'Exporting...', description: 'Your report is being downloaded.'});
     };
 
     return (
@@ -401,7 +473,13 @@ export default function Statistics() {
             
             {!loading && results.length > 0 && (
                 <div className="space-y-4">
-                    <h2 className="text-2xl font-bold">Results ({results.length})</h2>
+                    <div className="flex justify-between items-center">
+                        <h2 className="text-2xl font-bold">Results ({results.length})</h2>
+                        <Button variant="outline" onClick={handleExport}>
+                            <FileDown className="mr-2 h-4 w-4" />
+                            Export to Excel
+                        </Button>
+                    </div>
                     <pre className="p-4 bg-muted rounded-lg max-h-[600px] overflow-auto text-xs">
                         {JSON.stringify(results, null, 2)}
                     </pre>
