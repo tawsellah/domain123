@@ -118,6 +118,20 @@ export default function AlertsPage() {
     }
   };
 
+  const handleDriverValueChange = (field: keyof PopupConfig, value: any) => {
+    let finalValue = value;
+    if (value instanceof Date) finalValue = value.getTime();
+    else if (value === null && (field === 'startDate' || field === 'endDate')) finalValue = null;
+    setDriverConfig(prev => prev ? {...prev, [field]: finalValue} : null);
+  };
+  
+  const handleCustomerValueChange = (field: keyof PopupConfig, value: any) => {
+      let finalValue = value;
+      if (value instanceof Date) finalValue = value.getTime();
+      else if (value === null && (field === 'startDate' || field === 'endDate')) finalValue = null;
+      setCustomerConfig(prev => prev ? {...prev, [field]: finalValue} : null);
+  };
+
   if (loading || !driverConfig || !customerConfig) {
     return (
         <div className="container mx-auto p-8 space-y-8">
@@ -145,20 +159,14 @@ export default function AlertsPage() {
     );
   }
   
-  const renderConfigForm = (config: PopupConfig | null, audience: 'drivers' | 'customers') => {
-      if (!config) return null;
-      
-      const setConfig = audience === 'drivers' ? setDriverConfig : setCustomerConfig;
+  const renderConfigForm = (
+      config: PopupConfig,
+      audience: 'drivers' | 'customers',
+      handleValueChange: (field: keyof PopupConfig, value: any) => void
+    ) => {
       const startDate = config.startDate ? new Date(config.startDate) : null;
       const endDate = config.endDate ? new Date(config.endDate) : null;
       
-      const handleValueChange = (field: keyof PopupConfig, value: any) => {
-          let finalValue = value;
-          if (value instanceof Date) finalValue = value.getTime();
-          else if (value === null && (field === 'startDate' || field === 'endDate')) finalValue = null;
-          setConfig(prev => prev ? {...prev, [field]: finalValue} : null);
-      }
-
       return (
           <div className="space-y-6">
                 <div className="flex items-center justify-between rounded-lg border p-4">
@@ -320,10 +328,10 @@ export default function AlertsPage() {
                 </TabsList>
 
                 <TabsContent value="drivers" className="pt-4">
-                    {renderConfigForm(driverConfig, 'drivers')}
+                    {driverConfig && renderConfigForm(driverConfig, 'drivers', handleDriverValueChange)}
                 </TabsContent>
                 <TabsContent value="customers" className="pt-4">
-                    {renderConfigForm(customerConfig, 'customers')}
+                    {customerConfig && renderConfigForm(customerConfig, 'customers', handleCustomerValueChange)}
                 </TabsContent>
             </Tabs>
           </CardContent>
@@ -364,5 +372,3 @@ export default function AlertsPage() {
     </div>
   );
 }
-
-    
