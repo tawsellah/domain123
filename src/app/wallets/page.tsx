@@ -16,6 +16,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useToast } from '@/hooks/use-toast';
 import { WalletActionDialog } from '@/components/WalletActionDialog';
 import Link from 'next/link';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 
 type WalletData = {
   walletBalance: number;
@@ -56,6 +58,11 @@ export default function WalletsPage() {
   const [isActionDialogOpen, setIsActionDialogOpen] = useState(false);
   const [actionType, setActionType] = useState<'Add' | 'Deduct' | 'Transfer' | null>(null);
   const { toast } = useToast();
+
+  const [bulkPhoneNumbers, setBulkPhoneNumbers] = useState('');
+  const [bulkAmount, setBulkAmount] = useState(0);
+  const [bulkDescription, setBulkDescription] = useState('');
+  const [bulkLoading, setBulkLoading] = useState(false);
 
 
   const handleSearch = async () => {
@@ -241,6 +248,111 @@ export default function WalletsPage() {
     }
   };
 
+  const handleBulkAction = async (type: 'Add' | 'Deduct') => {
+    if (!bulkPhoneNumbers || bulkAmount <= 0 || !bulkDescription) {
+      toast({
+        variant: 'destructive',
+        title: 'Missing Information',
+        description: 'Please fill out all fields for the bulk operation.',
+      });
+      return;
+    }
+    setBulkLoading(true);
+
+    const phoneNumbers = bulkPhoneNumbers.split(/[\n,]+/).map(p => p.trim()).filter(Boolean);
+    if (phoneNumbers.length === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'No Phone Numbers',
+        description: 'Please enter at least one valid phone number.',
+      });
+      setBulkLoading(false);
+      return;
+    }
+
+    try {
+      const driversRef = ref(db, 'users');
+      const driversSnapshot = await get(driversRef);
+      const driversData = driversSnapshot.exists() ? driversSnapshot.val() : {};
+
+      const phoneToIdMap: { [phone: string]: string } = {};
+      for (const driverId in driversData) {
+        const driverPhone = driversData[driverId].phone;
+        if (driverPhone) {
+          phoneToIdMap[driverPhone] = driverId;
+        }
+      }
+
+      let successCount = 0;
+      let failureCount = 0;
+      const amount = Number(bulkAmount);
+      const transactionType = type === 'Add' ? 'charge' : 'deduct';
+      
+      const promises = phoneNumbers.map(async (phone) => {
+        const driverId = phoneToIdMap[phone];
+        if (!driverId) {
+          failureCount++;
+          console.warn(`No driver found for phone: ${phone}`);
+          return;
+        }
+
+        const walletRef = ref(walletDb, `wallets/${driverId}`);
+        const walletSnapshot = await get(walletRef);
+        const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
+        let newBalance = currentBalance;
+
+        if (type === 'Add') {
+          newBalance += amount;
+        } else { // Deduct
+          if (amount > currentBalance) {
+            failureCount++;
+            console.warn(`Insufficient balance for driver ${driverId} (phone: ${phone})`);
+            return;
+          }
+          newBalance -= amount;
+        }
+
+        const newTransactionRef = push(ref(walletDb, `walletTransactions/${driverId}`));
+
+        const updates: { [key: string]: any } = {};
+        updates[`/wallets/${driverId}/walletBalance`] = newBalance;
+        updates[`/wallets/${driverId}/updatedAt`] = serverTimestamp();
+        updates[`/walletTransactions/${driverId}/${newTransactionRef.key}`] = {
+            id: newTransactionRef.key,
+            amount: amount,
+            description: bulkDescription,
+            date: serverTimestamp(),
+            type: transactionType,
+        };
+        
+        try {
+            await update(ref(walletDb), updates);
+            successCount++;
+        } catch (error) {
+            failureCount++;
+            console.error(`Failed to update wallet for driver ${driverId}:`, error);
+        }
+      });
+      
+      await Promise.all(promises);
+
+      toast({
+        title: 'Bulk Operation Complete',
+        description: `Successfully updated ${successCount} wallets. Failed to update ${failureCount} wallets. Check console for details.`,
+      });
+
+    } catch (err: any) {
+      console.error("Error performing bulk wallet action:", err);
+      toast({
+          variant: "destructive",
+          title: "Bulk Action Error",
+          description: err.message || `An unexpected error occurred.`,
+      });
+    } finally {
+        setBulkLoading(false);
+    }
+  };
+
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -252,104 +364,163 @@ export default function WalletsPage() {
                 </Link>
             </Button>
         </div>
-      <div className="max-w-xl mx-auto">
-        <h1 className="text-3xl font-bold mb-4 text-center">Driver Wallets</h1>
-        <p className="text-muted-foreground text-center mb-8">
-          Enter a driver's phone number to find their wallet information.
-        </p>
-        
-        <div className="flex w-full items-center space-x-2">
-            <div className="relative flex-grow">
-                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                    type="tel"
-                    placeholder="Search by phone number..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    className="w-full pl-10"
-                    disabled={loading}
-                />
+      <div className="max-w-xl mx-auto space-y-12">
+        <div>
+            <h1 className="text-3xl font-bold mb-4 text-center">Driver Wallets</h1>
+            <p className="text-muted-foreground text-center mb-8">
+            Enter a driver's phone number to find their wallet information.
+            </p>
+            
+            <div className="flex w-full items-center space-x-2">
+                <div className="relative flex-grow">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input
+                        type="tel"
+                        placeholder="Search by phone number..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        className="w-full pl-10"
+                        disabled={loading}
+                    />
+                </div>
+            <Button onClick={handleSearch} disabled={loading}>
+                {loading ? 'Searching...' : 'Search'}
+            </Button>
             </div>
-          <Button onClick={handleSearch} disabled={loading}>
-            {loading ? 'Searching...' : 'Search'}
-          </Button>
+
+            {error && (
+                <p className="text-destructive text-center mt-4">{error}</p>
+            )}
+            
+            <div className="mt-8">
+                {loading && (
+                    <Card className="animate-pulse">
+                        <CardHeader>
+                            <div className="flex items-center gap-4">
+                            <Skeleton className="h-12 w-12 rounded-full" />
+                                <div className="space-y-2">
+                                    <Skeleton className="h-6 w-40 rounded" />
+                                    <Skeleton className="h-4 w-32 rounded" />
+                                </div>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                        <Skeleton className="h-10 w-28 rounded" />
+                        </CardContent>
+                        <CardFooter>
+                            <Skeleton className="h-10 w-full rounded" />
+                        </CardFooter>
+                    </Card>
+                )}
+
+                {notFound && !loading && (
+                    <p className="text-center text-muted-foreground text-lg py-8">
+                        No driver found with this phone number.
+                    </p>
+                )}
+
+                {searchResult && !loading && (
+                    <Card>
+                        <CardHeader>
+                            <div className="flex items-center gap-4">
+                                <Avatar className="h-12 w-12 border">
+                                    <AvatarFallback><User /></AvatarFallback>
+                                </Avatar>
+                                <div>
+                                    <CardTitle>{searchResult.driver.fullName}</CardTitle>
+                                    <CardDescription>{searchResult.driver.phone}</CardDescription>
+                                </div>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            <p className="text-sm text-muted-foreground">Current Balance</p>
+                            <p className="text-4xl font-bold">{searchResult.wallet.walletBalance.toFixed(2)} JOD</p>
+                            {searchResult.wallet.updatedAt && (
+                                <p className="text-xs text-muted-foreground mt-2">
+                                    Last Updated: {new Date(searchResult.wallet.updatedAt).toLocaleString()}
+                                </p>
+                            )}
+                        </CardContent>
+                        <CardFooter className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                            <Button className="w-full" variant="outline" onClick={() => handleViewTransactions(searchResult.driver.id)}>
+                                <Wallet className="mr-2 h-4 w-4" />
+                                Transactions
+                            </Button>
+                            <Button className="w-full" variant="outline" onClick={() => handleOpenActionDialog('Add')}>
+                                <PlusCircle className="mr-2 h-4 w-4 text-green-500" />
+                                Add
+                            </Button>
+                            <Button className="w-full" variant="outline" onClick={() => handleOpenActionDialog('Deduct')}>
+                                <MinusCircle className="mr-2 h-4 w-4 text-red-500" />
+                                Deduct
+                            </Button>
+                            <Button className="w-full" variant="outline" onClick={() => handleOpenActionDialog('Transfer')}>
+                                <Send className="mr-2 h-4 w-4" />
+                                Transfer
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                )}
+            </div>
         </div>
 
-        {error && (
-            <p className="text-destructive text-center mt-4">{error}</p>
-        )}
-        
-        <div className="mt-8">
-            {loading && (
-                <Card className="animate-pulse">
-                    <CardHeader>
-                        <div className="flex items-center gap-4">
-                           <Skeleton className="h-12 w-12 rounded-full" />
-                            <div className="space-y-2">
-                                <Skeleton className="h-6 w-40 rounded" />
-                                <Skeleton className="h-4 w-32 rounded" />
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                       <Skeleton className="h-10 w-28 rounded" />
-                    </CardContent>
-                    <CardFooter>
-                        <Skeleton className="h-10 w-full rounded" />
-                    </CardFooter>
-                </Card>
-            )}
-
-            {notFound && !loading && (
-                <p className="text-center text-muted-foreground text-lg py-8">
-                    No driver found with this phone number.
-                </p>
-            )}
-
-            {searchResult && !loading && (
-                <Card>
-                    <CardHeader>
-                        <div className="flex items-center gap-4">
-                             <Avatar className="h-12 w-12 border">
-                                <AvatarFallback><User /></AvatarFallback>
-                            </Avatar>
-                            <div>
-                                <CardTitle>{searchResult.driver.fullName}</CardTitle>
-                                <CardDescription>{searchResult.driver.phone}</CardDescription>
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-sm text-muted-foreground">Current Balance</p>
-                        <p className="text-4xl font-bold">{searchResult.wallet.walletBalance.toFixed(2)} JOD</p>
-                         {searchResult.wallet.updatedAt && (
-                            <p className="text-xs text-muted-foreground mt-2">
-                                Last Updated: {new Date(searchResult.wallet.updatedAt).toLocaleString()}
-                            </p>
-                        )}
-                    </CardContent>
-                    <CardFooter className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                        <Button className="w-full" variant="outline" onClick={() => handleViewTransactions(searchResult.driver.id)}>
-                            <Wallet className="mr-2 h-4 w-4" />
-                            Transactions
-                        </Button>
-                         <Button className="w-full" variant="outline" onClick={() => handleOpenActionDialog('Add')}>
-                            <PlusCircle className="mr-2 h-4 w-4 text-green-500" />
-                            Add
-                        </Button>
-                         <Button className="w-full" variant="outline" onClick={() => handleOpenActionDialog('Deduct')}>
-                            <MinusCircle className="mr-2 h-4 w-4 text-red-500" />
-                            Deduct
-                        </Button>
-                         <Button className="w-full" variant="outline" onClick={() => handleOpenActionDialog('Transfer')}>
-                            <Send className="mr-2 h-4 w-4" />
-                            Transfer
-                        </Button>
-                    </CardFooter>
-                </Card>
-            )}
-        </div>
+        <Card>
+            <CardHeader>
+                <CardTitle>Bulk Wallet Operations</CardTitle>
+                <CardDescription>Add or deduct funds from multiple wallets at once.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="bulk-phone-numbers">Driver Phone Numbers</Label>
+                    <Textarea 
+                        id="bulk-phone-numbers"
+                        placeholder="Enter phone numbers, separated by commas or new lines"
+                        value={bulkPhoneNumbers}
+                        onChange={(e) => setBulkPhoneNumbers(e.target.value)}
+                        rows={4}
+                    />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="bulk-amount">Amount (JOD)</Label>
+                    <Input 
+                        id="bulk-amount"
+                        type="number"
+                        placeholder="e.g., 10"
+                        value={bulkAmount}
+                        onChange={(e) => setBulkAmount(Number(e.target.value))}
+                    />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="bulk-description">Note / Description</Label>
+                    <Textarea 
+                        id="bulk-description"
+                        placeholder="e.g., Weekly bonus"
+                        value={bulkDescription}
+                        onChange={(e) => setBulkDescription(e.target.value)}
+                        rows={2}
+                    />
+                </div>
+            </CardContent>
+            <CardFooter className="flex justify-end gap-2">
+                <Button 
+                    variant="outline" 
+                    onClick={() => handleBulkAction('Add')} 
+                    disabled={bulkLoading}
+                >
+                    {bulkLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <PlusCircle className="mr-2 h-4 w-4 text-green-500" />}
+                    Add to All
+                </Button>
+                <Button 
+                    variant="destructive"
+                    onClick={() => handleBulkAction('Deduct')}
+                    disabled={bulkLoading}
+                >
+                    {bulkLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <MinusCircle className="mr-2 h-4 w-4"/>}
+                    Deduct from All
+                </Button>
+            </CardFooter>
+        </Card>
 
         <Dialog open={isTransactionsOpen} onOpenChange={setIsTransactionsOpen}>
             <DialogContent className="sm:max-w-3xl">
