@@ -100,15 +100,18 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             const tier = pricingData[vehicleType] || pricingData['Sedan'] || {};
             
             let commissionToRefund = 0;
+            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
+            let totalTripCommission = 0;
+
             if (tier.commissionFixedEnabled) {
-                commissionToRefund += tier.commissionFixed || 0;
+                totalTripCommission += tier.commissionFixed || 0;
             }
             if (tier.commissionPercentageEnabled) {
-                commissionToRefund += (trip.pricePerPassenger * (tier.commissionPercentage || 0)) / 100;
+                const totalTripValue = trip.pricePerPassenger * numSeats;
+                totalTripCommission += (totalTripValue * (tier.commissionPercentage || 0)) / 100;
             }
-             // Divide by number of seats to get per-passenger commission
-            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
-            commissionToRefund = commissionToRefund / numSeats;
+
+            commissionToRefund = totalTripCommission / numSeats;
             
             if (commissionToRefund > 0) {
                  const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
@@ -128,7 +131,8 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                      date: serverTimestamp(),
                      description: `Commission refund for canceled passenger on trip #${trip.tripReferenceNumber}`,
                      type: 'charge', 
-                     tripId: trip.id
+                     tripId: trip.id,
+                     balanceAfter: newBalance,
                  });
                  
                  toast({
@@ -197,7 +201,8 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                             date: serverTimestamp(),
                             description: `Commission refund for cancelled trip #${trip.tripReferenceNumber}`,
                             type: 'charge', // 'charge' credits the wallet
-                            tripId: trip.id
+                            tripId: trip.id,
+                            balanceAfter: newBalance,
                         });
 
                         toast({
@@ -265,16 +270,18 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             const tier = pricingData[vehicleType] || pricingData['Sedan'] || {};
             
             let commissionToRefund = 0;
+            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
+            let totalTripCommission = 0;
+
             if (tier.commissionFixedEnabled) {
-                commissionToRefund += tier.commissionFixed || 0;
+                totalTripCommission += tier.commissionFixed || 0;
             }
             if (tier.commissionPercentageEnabled) {
-                commissionToRefund += (trip.pricePerPassenger * (tier.commissionPercentage || 0)) / 100;
+                const totalTripValue = trip.pricePerPassenger * numSeats;
+                totalTripCommission += (totalTripValue * (tier.commissionPercentage || 0)) / 100;
             }
 
-            // Divide by number of seats to get per-passenger commission
-            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
-            commissionToRefund = commissionToRefund / numSeats;
+            commissionToRefund = totalTripCommission / numSeats;
             
             if (commissionToRefund > 0) {
                  const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
@@ -294,7 +301,8 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                      date: serverTimestamp(),
                      description: `Commission refund for transferred passenger on trip #${trip.tripReferenceNumber}`,
                      type: 'charge', 
-                     tripId: trip.id
+                     tripId: trip.id,
+                     balanceAfter: newBalance,
                  });
                  
                  toast({
@@ -503,6 +511,7 @@ export default function Home() {
 
             const foundTrips: Trip[] = [];
             
+            // Client-side filtering
             for (const tripId in allTrips) {
                 const trip = allTrips[tripId];
                 let tripMatched = false;

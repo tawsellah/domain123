@@ -42,6 +42,7 @@ type Transaction = {
     description: string;
     type: 'charge' | 'trip_earning' | 'deduct' | 'transfer' | 'trip_fee';
     tripId?: string;
+    balanceAfter?: number;
 };
 
 export default function WalletsPage() {
@@ -89,6 +90,7 @@ export default function WalletsPage() {
         let foundDriver: DriverData | null = null;
         let foundDriverId: string | null = null;
         
+        // Client-side search
         for (const driverId in driversData) {
             if (driversData[driverId].phone === searchTerm) {
                 foundDriverId = driverId;
@@ -220,6 +222,7 @@ export default function WalletsPage() {
             description,
             date: serverTimestamp(),
             type: transactionType,
+            balanceAfter: newBalance,
         });
 
         toast({
@@ -276,6 +279,7 @@ export default function WalletsPage() {
       const driversData = driversSnapshot.exists() ? driversSnapshot.val() : {};
 
       const phoneToIdMap: { [phone: string]: string } = {};
+      // Client-side lookup
       for (const driverId in driversData) {
         const driverPhone = driversData[driverId].phone;
         if (driverPhone) {
@@ -323,6 +327,7 @@ export default function WalletsPage() {
             description: bulkDescription,
             date: serverTimestamp(),
             type: transactionType,
+            balanceAfter: newBalance,
         };
         
         try {
@@ -542,6 +547,7 @@ export default function WalletsPage() {
                                     <TableHead>Type</TableHead>
                                     <TableHead>Description</TableHead>
                                     <TableHead className="text-right">Amount</TableHead>
+                                    <TableHead className="text-right">Balance After</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -563,6 +569,9 @@ export default function WalletsPage() {
                                         <TableCell>{tx.description}</TableCell>
                                         <TableCell className={`text-right font-medium ${tx.type === 'trip_earning' || tx.type === 'charge' ? 'text-green-600' : 'text-red-600'}`}>
                                            {tx.amount.toFixed(2)} JOD
+                                        </TableCell>
+                                        <TableCell className="text-right font-medium">
+                                            {tx.balanceAfter?.toFixed(2) ?? 'N/A'} JOD
                                         </TableCell>
                                     </TableRow>
                                 ))}
@@ -586,5 +595,3 @@ export default function WalletsPage() {
     </div>
   );
 }
-
-    
