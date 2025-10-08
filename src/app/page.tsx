@@ -106,6 +106,9 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             if (tier.commissionPercentageEnabled) {
                 commissionToRefund += (trip.pricePerPassenger * (tier.commissionPercentage || 0)) / 100;
             }
+             // Divide by number of seats to get per-passenger commission
+            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
+            commissionToRefund = commissionToRefund / numSeats;
             
             if (commissionToRefund > 0) {
                  const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
@@ -156,17 +159,25 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                     // --- Commission Refund Logic ---
                     const allTransactionsSnapshot = await get(ref(walletDb, `walletTransactions/${trip.driverId}`));
                     
-                    let commissionToRefund = 0;
+                    let originalCommission = 0;
+                    let alreadyRefunded = 0;
+
                     if (allTransactionsSnapshot.exists()) {
                         const transactions = allTransactionsSnapshot.val();
-                        // Filter transactions on the client side
+                        // Find the original commission and sum previous refunds
                         for (const txId in transactions) {
-                            if (transactions[txId].tripId === trip.id && transactions[txId].type === 'trip_fee') {
-                                commissionToRefund = Math.abs(transactions[txId].amount);
-                                break;
+                            const tx = transactions[txId];
+                            if (tx.tripId === trip.id) {
+                                if (tx.type === 'trip_fee') {
+                                    originalCommission = Math.abs(tx.amount);
+                                } else if (tx.type === 'charge' && tx.description?.includes('Commission refund')) {
+                                    alreadyRefunded += tx.amount;
+                                }
                             }
                         }
                     }
+                    
+                    const commissionToRefund = originalCommission - alreadyRefunded;
 
                     if (commissionToRefund > 0) {
                         const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
@@ -191,14 +202,20 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
 
                         toast({
                             title: "Commission Refunded",
-                            description: `Refunded ${commissionToRefund.toFixed(2)} JOD to driver's wallet.`
+                            description: `Refunded remaining ${commissionToRefund.toFixed(2)} JOD to driver's wallet.`
                         });
-                    } else {
+                    } else if (originalCommission > 0) {
+                         toast({
+                            title: 'Refund Complete',
+                            description: 'The full commission for this trip has already been refunded.',
+                        });
+                    }
+                     else {
                         console.warn(`Could not find original commission transaction for trip ${trip.id} to refund.`);
                         toast({
                             variant: 'destructive',
                             title: 'Refund Warning',
-                            description: 'Could not find the original commission transaction to refund.'
+                            description: 'Could not find the original commission transaction to refund.',
                         });
                     }
                     tripData.cancellationReason = cancellationData.reason;
@@ -254,6 +271,10 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             if (tier.commissionPercentageEnabled) {
                 commissionToRefund += (trip.pricePerPassenger * (tier.commissionPercentage || 0)) / 100;
             }
+
+            // Divide by number of seats to get per-passenger commission
+            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
+            commissionToRefund = commissionToRefund / numSeats;
             
             if (commissionToRefund > 0) {
                  const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
