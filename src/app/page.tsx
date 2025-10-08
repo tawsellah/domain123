@@ -101,13 +101,19 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             
             let commissionToRefund = 0;
             const pricePerSeat = trip.pricePerPassenger || 0;
+            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
 
+            let totalTripCommission = 0;
             if (tier.commissionFixedEnabled) {
-                const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
-                commissionToRefund += (tier.commissionFixed || 0) / numSeats;
+                totalTripCommission += tier.commissionFixed || 0;
             }
             if (tier.commissionPercentageEnabled) {
-                commissionToRefund += (pricePerSeat * (tier.commissionPercentage || 0)) / 100;
+                const totalTripValue = pricePerSeat * numSeats;
+                totalTripCommission += (totalTripValue * (tier.commissionPercentage || 0)) / 100;
+            }
+
+            if (totalTripCommission > 0) {
+                commissionToRefund = totalTripCommission / numSeats;
             }
             
             if (commissionToRefund > 0) {
@@ -268,13 +274,19 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             
             let commissionToRefund = 0;
             const pricePerSeat = trip.pricePerPassenger || 0;
+            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
 
+            let totalTripCommission = 0;
             if (tier.commissionFixedEnabled) {
-                const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
-                commissionToRefund += (tier.commissionFixed || 0) / numSeats;
+                totalTripCommission += tier.commissionFixed || 0;
             }
             if (tier.commissionPercentageEnabled) {
-                commissionToRefund += (pricePerSeat * (tier.commissionPercentage || 0)) / 100;
+                const totalTripValue = pricePerSeat * numSeats;
+                totalTripCommission += (totalTripValue * (tier.commissionPercentage || 0)) / 100;
+            }
+
+            if (totalTripCommission > 0) {
+                commissionToRefund = totalTripCommission / numSeats;
             }
             
             if (commissionToRefund > 0) {
