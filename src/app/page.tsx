@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, User, Phone, Car, Calendar, Clock, MapPin, Hash, Sofa, XCircle, CheckCircle, Ban, ArrowRight } from "lucide-react";
+import { Search, User, Phone, Car, Calendar, Clock, MapPin, Hash, Sofa, XCircle, CheckCircle, Ban, ArrowRight, BookOpen } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +13,6 @@ import { tripsDb } from "@/lib/firebase-trips";
 import { db } from "@/lib/firebase";
 import { customerDb } from "@/lib/firebase-customers";
 import { walletDb } from "@/lib/firebase-wallets";
-import { pricingDb } from "@/lib/firebase-pricing";
 import { ref, get, update, remove, set, push, serverTimestamp } from "firebase/database";
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -26,10 +25,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { AssignTripDialog } from "@/components/AssignTripDialog";
+import { AssignTripDialog, type AssignTripFormData } from "@/components/AssignTripDialog";
 import { CancelTripDialog, type CancelTripFormData } from "@/components/CancelTripDialog";
+import { CancelBookingDialog, type CancelBookingFormData } from "@/components/CancelBookingDialog";
 
 
 type Passenger = {
@@ -50,6 +49,12 @@ type OfferedSeatsConfig = {
     front_passenger: boolean | Passenger;
 };
 
+type TripHistoryEntry = {
+    timestamp: number;
+    action: string;
+    note: string;
+};
+
 type Trip = {
     id: string;
     tripReferenceNumber: number;
@@ -62,6 +67,7 @@ type Trip = {
     pricePerPassenger: number;
     status: string;
     offeredSeatsConfig: OfferedSeatsConfig;
+    history?: TripHistoryEntry[];
     driver?: { fullName: string; phone: string, vehicleType?: string; };
     passengers?: ({ seat: string } & Passenger)[];
 };
@@ -83,10 +89,24 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
     const { toast } = useToast();
     const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
     const [isCancelTripDialogOpen, setIsCancelTripDialogOpen] = useState(false);
+    const [isCancelBookingDialogOpen, setIsCancelBookingDialogOpen] = useState(false);
     const [selectedPassenger, setSelectedPassenger] = useState<{ seat: string, passenger: Passenger } | null>(null);
 
-    const handleCancelBooking = async (seat: string) => {
+    const addHistoryEntry = async (action: string, note: string) => {
+        const historyRef = ref(tripsDb, `currentTrips/${trip.id}/history`);
+        const newHistoryEntryRef = push(historyRef);
+        await set(newHistoryEntryRef, {
+            timestamp: serverTimestamp(),
+            action,
+            note,
+        });
+    };
+
+    const handleCancelBooking = async ({ note }: CancelBookingFormData) => {
+        if (!selectedPassenger) return;
+        const { seat } = selectedPassenger;
         try {
+            await addHistoryEntry('Passenger Booking Cancelled', `Seat: ${seat.replace(/_/g, ' ')} - Note: ${note}`);
             const tripRef = ref(tripsDb, `currentTrips/${trip.id}/offeredSeatsConfig/${seat}`);
             await set(tripRef, true);
             toast({ title: "Success", description: "Booking has been cancelled." });
@@ -94,6 +114,8 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
         } catch (error: any) {
             console.error("Failed to cancel booking:", error);
             toast({ variant: "destructive", title: "Error", description: error.message || "Could not cancel booking." });
+        } finally {
+            setIsCancelBookingDialogOpen(false);
         }
     };
 
@@ -104,66 +126,75 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             const tripSnapshot = await get(currentTripRef);
             if (tripSnapshot.exists()) {
                 const tripData = tripSnapshot.val();
-                
-                 if (newStatus === 'cancelled' && cancellationData?.cancellationType === 'with_compensation') {
-                    const allTransactionsSnapshot = await get(ref(walletDb, `walletTransactions/${trip.driverId}`));
-                    
-                    let originalCommission = 0;
-                    let alreadyRefunded = 0;
 
-                    if (allTransactionsSnapshot.exists()) {
-                        const transactions = allTransactionsSnapshot.val();
-                        // Find the original commission and sum previous refunds
-                        for (const txId in transactions) {
-                            const tx = transactions[txId];
-                            if (tx.tripId === trip.id) {
-                                if (tx.type === 'trip_fee') {
-                                    originalCommission = Math.abs(tx.amount);
-                                } else if (tx.type === 'charge' && tx.description?.includes('Commission refund')) {
-                                    alreadyRefunded += tx.amount;
+                const historyRef = ref(tripsDb, `currentTrips/${trip.id}/history`);
+                const newHistoryEntryRef = push(historyRef);
+                
+                 if (newStatus === 'cancelled') {
+                    tripData.cancellationType = cancellationData?.cancellationType;
+                    const reason = cancellationData?.reason || 'Cancelled without a specified reason.';
+                    tripData.cancellationReason = reason;
+
+                    await set(newHistoryEntryRef, {
+                        timestamp: serverTimestamp(),
+                        action: `Trip Cancelled (${cancellationData?.cancellationType})`,
+                        note: reason,
+                    });
+
+                    if (cancellationData?.cancellationType === 'with_compensation') {
+                        const allTransactionsSnapshot = await get(ref(walletDb, `walletTransactions/${trip.driverId}`));
+                        let originalCommission = 0;
+                        let alreadyRefunded = 0;
+
+                        if (allTransactionsSnapshot.exists()) {
+                            const transactions = allTransactionsSnapshot.val();
+                            for (const txId in transactions) {
+                                const tx = transactions[txId];
+                                if (tx.tripId === trip.id) {
+                                    if (tx.type === 'trip_fee') {
+                                        originalCommission = Math.abs(tx.amount);
+                                    } else if (tx.type === 'charge' && tx.description?.includes('Commission refund')) {
+                                        alreadyRefunded += tx.amount;
+                                    }
                                 }
                             }
                         }
+                        
+                        const commissionToRefund = originalCommission - alreadyRefunded;
+                        if (commissionToRefund > 0) {
+                            const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
+                            const walletSnapshot = await get(walletRef);
+                            const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
+                            const newBalance = currentBalance + commissionToRefund;
+
+                            await update(walletRef, { 
+                                walletBalance: newBalance,
+                                updatedAt: serverTimestamp()
+                            });
+
+                            const newTransactionRef = push(ref(walletDb, `walletTransactions/${trip.driverId}`));
+                            await set(newTransactionRef, {
+                                id: newTransactionRef.key,
+                                amount: commissionToRefund,
+                                date: serverTimestamp(),
+                                description: `Commission refund for cancelled trip #${trip.tripReferenceNumber}`,
+                                type: 'charge',
+                                tripId: trip.id,
+                                balanceAfter: newBalance,
+                            });
+                            toast({
+                                title: "Commission Refunded",
+                                description: `Refunded remaining ${commissionToRefund.toFixed(2)} JOD to driver's wallet.`
+                            });
+                        }
                     }
-                    
-                    const commissionToRefund = originalCommission - alreadyRefunded;
-
-                    if (commissionToRefund > 0) {
-                        const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
-                        const walletSnapshot = await get(walletRef);
-                        const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
-                        const newBalance = currentBalance + commissionToRefund;
-
-                        await update(walletRef, { 
-                            walletBalance: newBalance,
-                            updatedAt: serverTimestamp()
-                        });
-
-                        const newTransactionRef = push(ref(walletDb, `walletTransactions/${trip.driverId}`));
-                        await set(newTransactionRef, {
-                            id: newTransactionRef.key,
-                            amount: commissionToRefund,
-                            date: serverTimestamp(),
-                            description: `Commission refund for cancelled trip #${trip.tripReferenceNumber}`,
-                            type: 'charge', // 'charge' credits the wallet
-                            tripId: trip.id,
-                            balanceAfter: newBalance,
-                        });
-
-                        toast({
-                            title: "Commission Refunded",
-                            description: `Refunded remaining ${commissionToRefund.toFixed(2)} JOD to driver's wallet.`
-                        });
-                    }
-                    tripData.cancellationReason = cancellationData.reason;
-                    tripData.cancellationType = cancellationData.cancellationType;
-                } else if (newStatus === 'cancelled') {
-                     tripData.cancellationType = cancellationData?.cancellationType;
-                     if(cancellationData?.reason) {
-                        tripData.cancellationReason = cancellationData.reason;
-                     }
                 } else if (newStatus === 'completed') {
-                    // --- Refund for unbooked seats ---
+                    await set(newHistoryEntryRef, {
+                        timestamp: serverTimestamp(),
+                        action: 'Trip Completed',
+                        note: 'Trip marked as completed by operator.',
+                    });
+
                     const availableSeats = Object.values(tripData.offeredSeatsConfig).filter(s => s === true).length;
                     
                     if (availableSeats > 0) {
@@ -183,42 +214,46 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
 
                         if (originalCommission > 0) {
                             const totalSeats = Object.keys(tripData.offeredSeatsConfig).length || 4;
-                            const commissionPerSeat = originalCommission / totalSeats;
-                            const refundForUnbooked = commissionPerSeat * availableSeats;
+                            const refundForUnbooked = (originalCommission / totalSeats) * availableSeats;
                             
-                            const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
-                            const walletSnapshot = await get(walletRef);
-                            const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
-                            const newBalance = currentBalance + refundForUnbooked;
-                            
-                            await update(walletRef, {
-                                walletBalance: newBalance,
-                                updatedAt: serverTimestamp()
-                            });
+                            if (refundForUnbooked > 0) {
+                                const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
+                                const walletSnapshot = await get(walletRef);
+                                const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
+                                const newBalance = currentBalance + refundForUnbooked;
+                                
+                                await update(walletRef, {
+                                    walletBalance: newBalance,
+                                    updatedAt: serverTimestamp()
+                                });
 
-                            const newTransactionRef = push(ref(walletDb, `walletTransactions/${trip.driverId}`));
-                            await set(newTransactionRef, {
-                                id: newTransactionRef.key,
-                                amount: refundForUnbooked,
-                                date: serverTimestamp(),
-                                description: `Refund for ${availableSeats} unbooked seat(s) on trip #${trip.tripReferenceNumber}`,
-                                type: 'charge',
-                                tripId: trip.id,
-                                balanceAfter: newBalance,
-                            });
-                             toast({
-                                title: "Unbooked Seats Refunded",
-                                description: `Refunded ${refundForUnbooked.toFixed(2)} JOD for ${availableSeats} unbooked seat(s).`
-                             });
+                                const newTransactionRef = push(ref(walletDb, `walletTransactions/${trip.driverId}`));
+                                await set(newTransactionRef, {
+                                    id: newTransactionRef.key,
+                                    amount: refundForUnbooked,
+                                    date: serverTimestamp(),
+                                    description: `Refund for ${availableSeats} unbooked seat(s) on trip #${trip.tripReferenceNumber}`,
+                                    type: 'charge',
+                                    tripId: trip.id,
+                                    balanceAfter: newBalance,
+                                });
+                                toast({
+                                    title: "Unbooked Seats Refunded",
+                                    description: `Refunded ${refundForUnbooked.toFixed(2)} JOD for ${availableSeats} unbooked seat(s).`
+                                });
+                            }
                         }
                     }
                 }
 
                 tripData.status = newStatus;
+                if (!tripData.history) tripData.history = {};
+                tripData.history[newHistoryEntryRef.key] = await get(newHistoryEntryRef).then(snap => snap.val());
+
 
                 const updates: { [key: string]: any } = {};
-                updates[`/currentTrips/${trip.id}`] = null; // Remove from current
-                updates[`/finishedTrips/${trip.id}`] = tripData; // Add to finished
+                updates[`/currentTrips/${trip.id}`] = null;
+                updates[`/finishedTrips/${trip.id}`] = tripData;
 
                 await update(ref(tripsDb), updates);
 
@@ -240,26 +275,28 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
         setIsAssignDialogOpen(true);
     };
 
-    const handleAssignTrip = async ({ newTripRefNumber }: { newTripRefNumber: string }) => {
+     const handleOpenCancelBookingDialog = (pax: { seat: string } & Passenger) => {
+        setSelectedPassenger({ seat: pax.seat, passenger: pax });
+        setIsCancelBookingDialogOpen(true);
+    };
+
+    const handleAssignTrip = async ({ newTripRefNumber, note }: AssignTripFormData) => {
         if (!selectedPassenger) return;
 
         try {
-            // Logic to reassign the passenger has been removed as per new requirements.
-            // A full implementation would involve finding the new trip, checking for available seats,
-            // and moving the passenger object there. This would be a complex operation.
-            // For now, we will just cancel the original booking.
-            
-            await handleCancelBooking(selectedPassenger.seat);
-            
+            await addHistoryEntry('Passenger Transferred', `From Seat: ${selectedPassenger.seat.replace(/_/g, ' ')} to Trip #${newTripRefNumber} - Note: ${note}`);
+            await set(ref(tripsDb, `currentTrips/${trip.id}/offeredSeatsConfig/${selectedPassenger.seat}`), true);
+
             toast({
-                title: "Booking Cancelled for Transfer",
+                title: "Passenger Transfer Initiated",
                 description: `Booking for ${selectedPassenger.passenger.fullName} has been cancelled. Please book them on trip #${newTripRefNumber} manually.`,
             });
-            setIsAssignDialogOpen(false);
-            
+            onActionComplete();
         } catch (error: any) {
             console.error("Failed to assign trip:", error);
             toast({ variant: "destructive", title: "Error", description: error.message || "Could not assign trip." });
+        } finally {
+            setIsAssignDialogOpen(false);
         }
     };
 
@@ -314,28 +351,10 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                                     </div>
                                     {trip.status === 'upcoming' && (
                                     <div className="flex gap-2">
-                                        <AlertDialog>
-                                            <AlertDialogTrigger asChild>
-                                                <Button variant="outline" size="sm" className="bg-red-100 text-red-700 hover:bg-red-200">
-                                                    <XCircle className="mr-2 h-4 w-4" />
-                                                    Cancel Booking
-                                                </Button>
-                                            </AlertDialogTrigger>
-                                            <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                    <AlertDialogDescription>
-                                                        This will cancel the booking for {pax.fullName} on the {pax.seat.replace(/_/g, ' ')} seat. This action cannot be undone.
-                                                    </AlertDialogDescription>
-                                                </AlertDialogHeader>
-                                                <AlertDialogFooter>
-                                                    <AlertDialogCancel>Back</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleCancelBooking(pax.seat)} className="bg-destructive hover:bg-destructive/90">
-                                                        Confirm Cancellation
-                                                    </AlertDialogAction>
-                                                </AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
+                                        <Button variant="outline" size="sm" className="bg-red-100 text-red-700 hover:bg-red-200" onClick={() => handleOpenCancelBookingDialog(pax)}>
+                                            <XCircle className="mr-2 h-4 w-4" />
+                                            Cancel Booking
+                                        </Button>
                                         <Button variant="outline" size="sm" onClick={() => handleOpenAssignDialog(pax)}>
                                             <ArrowRight className="mr-2 h-4 w-4" />
                                             Assign to Trip
@@ -363,6 +382,24 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                     </div>
                 </div>
             </div>
+
+            {trip.history && (
+            <div>
+                <h3 className="text-lg font-semibold mb-4 border-b pb-2">Trip History</h3>
+                <div className="space-y-4 max-h-60 overflow-y-auto pr-2">
+                {Object.values(trip.history).sort((a,b) => b.timestamp - a.timestamp).map((entry, index) => (
+                    <div key={index} className="flex items-start gap-4 text-sm">
+                    <BookOpen className="w-4 h-4 text-muted-foreground mt-1" />
+                    <div>
+                        <p className="font-semibold">{entry.action}</p>
+                        <p className="text-muted-foreground">{entry.note}</p>
+                        <p className="text-xs text-muted-foreground/80">{new Date(entry.timestamp).toLocaleString()}</p>
+                    </div>
+                    </div>
+                ))}
+                </div>
+            </div>
+            )}
         </CardContent>
          {trip.status === 'upcoming' && (
             <CardFooter className="bg-muted/20 p-4 border-t flex justify-end gap-2">
@@ -397,6 +434,14 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                 isOpen={isAssignDialogOpen}
                 onClose={() => setIsAssignDialogOpen(false)}
                 onSubmit={handleAssignTrip}
+                passengerName={selectedPassenger.passenger.fullName}
+            />
+        )}
+         {selectedPassenger && (
+            <CancelBookingDialog
+                isOpen={isCancelBookingDialogOpen}
+                onClose={() => setIsCancelBookingDialogOpen(false)}
+                onSubmit={handleCancelBooking}
                 passengerName={selectedPassenger.passenger.fullName}
             />
         )}

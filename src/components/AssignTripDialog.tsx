@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Textarea } from './ui/textarea';
 
 const assignTripSchema = z.object({
   newTripRefNumber: z.string().min(1, 'A trip reference number is required.'),
+  note: z.string().min(1, 'A note or reason is required for the transfer.'),
 });
 
 export type AssignTripFormData = z.infer<typeof assignTripSchema>;
@@ -27,6 +29,7 @@ export function AssignTripDialog({ isOpen, onClose, onSubmit, passengerName }: A
     resolver: zodResolver(assignTripSchema),
     defaultValues: {
       newTripRefNumber: '',
+      note: '',
     },
   });
 
@@ -61,6 +64,19 @@ export function AssignTripDialog({ isOpen, onClose, onSubmit, passengerName }: A
                     </FormItem>
                 )}
                 />
+                 <FormField
+                control={form.control}
+                name="note"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Note / Reason for Transfer</FormLabel>
+                    <FormControl>
+                        <Textarea {...field} placeholder="e.g., Original trip was delayed." />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
                 <div className="flex justify-end pt-4">
                 <Button type="submit" disabled={formState.isSubmitting}>
                     {formState.isSubmitting ? 'Assigning...' : 'Confirm Assignment'}
@@ -72,5 +88,3 @@ export function AssignTripDialog({ isOpen, onClose, onSubmit, passengerName }: A
     </Dialog>
   );
 }
-
-    
