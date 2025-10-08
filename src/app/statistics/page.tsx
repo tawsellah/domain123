@@ -27,22 +27,40 @@ type FilterState = {
     startPoint?: string;
     destination?: string;
     meetingPoint?: string;
-    pricePerPassenger?: number;
-    availableSeats?: number;
+    
+    pricePerPassengerMin?: number;
+    pricePerPassengerMax?: number;
+    
+    availableSeatsMin?: number;
+    availableSeatsMax?: number;
+
     paymentMethod?: string;
     bookedSeat?: string;
+
     vehicleType?: string;
     vehicleColor?: string;
-    vehicleYear?: number;
-    rating?: number;
-    tripsCount?: number;
+    vehicleYearMin?: number;
+    vehicleYearMax?: number;
+
+    ratingMin?: number;
+    ratingMax?: number;
+
+    tripsCountMin?: number;
+    tripsCountMax?: number;
+
     licenseExpiry?: string;
+
     walletBalanceMin?: number;
     walletBalanceMax?: number;
+
     gender?: string;
+
     statusCompleted?: boolean;
     statusCancelled?: boolean;
     statusTransferred?: boolean;
+
+    timeMin?: string;
+    timeMax?: string;
 };
 
 export default function Statistics() {
@@ -134,33 +152,44 @@ export default function Statistics() {
             });
 
             const filteredResults = enrichedTrips.filter(trip => {
-                // DATE RANGE
-                if (filters.dateRange?.from && new Date(trip.dateTime) < filters.dateRange.from) return false;
-                if (filters.dateRange?.to && new Date(trip.dateTime) > filters.dateRange.to) return false;
+                const tripDate = new Date(trip.dateTime);
+                // DATE & TIME
+                if (filters.dateRange?.from && tripDate < filters.dateRange.from) return false;
+                if (filters.dateRange?.to && tripDate > filters.dateRange.to) return false;
                 
+                const tripTime = `${tripDate.getHours().toString().padStart(2, '0')}:${tripDate.getMinutes().toString().padStart(2, '0')}`;
+                if (filters.timeMin && tripTime < filters.timeMin) return false;
+                if (filters.timeMax && tripTime > filters.timeMax) return false;
+
                 // TRIP FILTERS
                 if (filters.startPoint && trip.startPoint !== filters.startPoint) return false;
                 if (filters.destination && trip.destination !== filters.destination) return false;
                 if (filters.meetingPoint && !trip.meetingPoint?.toLowerCase().includes(filters.meetingPoint.toLowerCase())) return false;
-                if (filters.pricePerPassenger && trip.pricePerPassenger !== filters.pricePerPassenger) return false;
-                if (filters.availableSeats !== undefined) {
+                if (filters.pricePerPassengerMin !== undefined && trip.pricePerPassenger < filters.pricePerPassengerMin) return false;
+                if (filters.pricePerPassengerMax !== undefined && trip.pricePerPassenger > filters.pricePerPassengerMax) return false;
+                
+                if (filters.availableSeatsMin !== undefined || filters.availableSeatsMax !== undefined) {
                     const available = Object.values(trip.offeredSeatsConfig).filter(s => s === true).length;
-                    if(available !== filters.availableSeats) return false;
+                    if(filters.availableSeatsMin !== undefined && available < filters.availableSeatsMin) return false;
+                    if(filters.availableSeatsMax !== undefined && available > filters.availableSeatsMax) return false;
                 }
                 
                 // DRIVER FILTERS
                 if (filters.vehicleType && !trip.driver.vehicleType?.toLowerCase().includes(filters.vehicleType.toLowerCase())) return false;
                 if (filters.vehicleColor && !trip.driver.vehicleColor?.toLowerCase().includes(filters.vehicleColor.toLowerCase())) return false;
-                if (filters.vehicleYear && trip.driver.vehicleYear != filters.vehicleYear) return false;
-                if (filters.rating && trip.driver.rating < filters.rating) return false;
-                if (filters.tripsCount && trip.driver.tripsCount < filters.tripsCount) return false;
+                if (filters.vehicleYearMin !== undefined && trip.driver.vehicleYear < filters.vehicleYearMin) return false;
+                if (filters.vehicleYearMax !== undefined && trip.driver.vehicleYear > filters.vehicleYearMax) return false;
+                if (filters.ratingMin !== undefined && trip.driver.rating < filters.ratingMin) return false;
+                if (filters.ratingMax !== undefined && trip.driver.rating > filters.ratingMax) return false;
+                if (filters.tripsCountMin !== undefined && trip.driver.tripsCount < filters.tripsCountMin) return false;
+                if (filters.tripsCountMax !== undefined && trip.driver.tripsCount > filters.tripsCountMax) return false;
                 if (filters.licenseExpiry && trip.driver.licenseExpiry && new Date(trip.driver.licenseExpiry) < new Date(filters.licenseExpiry)) return false;
                 if (filters.walletBalanceMin !== undefined && trip.driver.walletBalance < filters.walletBalanceMin) return false;
                 if (filters.walletBalanceMax !== undefined && trip.driver.walletBalance > filters.walletBalanceMax) return false;
 
                 // PASSENGER & STATUS FILTERS (can match ANY passenger)
                 let passengerMatch = true;
-                if (filters.paymentMethod || filters.bookedSeat || filters.gender) {
+                if (filters.paymentMethod || filters.gender) {
                     passengerMatch = trip.passengers.some((p: any) => {
                          if (filters.paymentMethod && p.paymentType !== filters.paymentMethod) return false;
                          if (filters.gender && p.gender !== filters.gender) return false;
@@ -242,7 +271,7 @@ export default function Statistics() {
                     'Passenger ID': 'N/A',
                     'Passenger Name': 'N/A',
                     'Passenger Phone': 'N/A',
-                    'Passenger Gender': 'N/A',
+                    'Passenger Gender': 'N\A',
                     'Booked Seat': 'N/A',
                     'Payment Method': 'N/A',
                 }];
@@ -301,7 +330,14 @@ export default function Statistics() {
                                     <Label>Date Range</Label>
                                     <DatePickerWithRangeFilter onDateChange={(date) => handleFilterChange('dateRange', date)} />
                                 </div>
-                            <div className="space-y-2">
+                                <div className="space-y-2">
+                                    <Label>Time Range</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Input type="time" onChange={e => handleFilterChange('timeMin', e.target.value)} />
+                                        <Input type="time" onChange={e => handleFilterChange('timeMax', e.target.value)} />
+                                    </div>
+                                </div>
+                                <div className="space-y-2">
                                     <Label htmlFor="start-point">Start Point</Label>
                                     <Select onValueChange={(value) => handleFilterChange('startPoint', value)} disabled={loadingLocations}>
                                         <SelectTrigger id="start-point">
@@ -332,12 +368,18 @@ export default function Statistics() {
                                     <Input id="meeting-point" placeholder="e.g., Tabarbour" onChange={e => handleFilterChange('meetingPoint', e.target.value)} />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="passenger-price">Price per Passenger</Label>
-                                    <Input id="passenger-price" type="number" placeholder="e.g., 3" onChange={e => handleFilterChange('pricePerPassenger', Number(e.target.value))} />
+                                    <Label htmlFor="passenger-price">Price per Passenger (Range)</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Input id="passenger-price-min" type="number" placeholder="Min" onChange={e => handleFilterChange('pricePerPassengerMin', Number(e.target.value) || undefined)} />
+                                        <Input id="passenger-price-max" type="number" placeholder="Max" onChange={e => handleFilterChange('pricePerPassengerMax', Number(e.target.value) || undefined)} />
+                                    </div>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="available-seats">Available Seats</Label>
-                                    <Input id="available-seats" type="number" placeholder="e.g., 2" onChange={e => handleFilterChange('availableSeats', Number(e.target.value))} />
+                                    <Label htmlFor="available-seats">Available Seats (Range)</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Input id="available-seats-min" type="number" placeholder="Min" onChange={e => handleFilterChange('availableSeatsMin', Number(e.target.value) || undefined)} />
+                                        <Input id="available-seats-max" type="number" placeholder="Max" onChange={e => handleFilterChange('availableSeatsMax', Number(e.target.value) || undefined)} />
+                                    </div>
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="payment-method">Payment Method</Label>
@@ -376,27 +418,25 @@ export default function Statistics() {
                                     <Input id="vehicle-color" placeholder="e.g., Red" onChange={e => handleFilterChange('vehicleColor', e.target.value)} />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="vehicle-year">Vehicle Year</Label>
-                                    <Input id="vehicle-year" type="number" placeholder="e.g., 2020" onChange={e => handleFilterChange('vehicleYear', Number(e.target.value))} />
+                                    <Label htmlFor="vehicle-year">Vehicle Year (Range)</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Input id="vehicle-year-min" type="number" placeholder="Min" onChange={e => handleFilterChange('vehicleYearMin', Number(e.target.value) || undefined)} />
+                                        <Input id="vehicle-year-max" type="number" placeholder="Max" onChange={e => handleFilterChange('vehicleYearMax', Number(e.target.value) || undefined)} />
+                                    </div>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="rating">Minimum Rating</Label>
-                                    <Select onValueChange={(value) => handleFilterChange('rating', Number(value))}>
-                                        <SelectTrigger id="rating">
-                                            <SelectValue placeholder="Select minimum rating" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="5">5 Stars</SelectItem>
-                                            <SelectItem value="4">4 Stars & up</SelectItem>
-                                            <SelectItem value="3">3 Stars & up</SelectItem>
-                                            <SelectItem value="2">2 Stars & up</SelectItem>
-                                            <SelectItem value="1">1 Star & up</SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                                    <Label htmlFor="rating">Rating (Range)</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Input id="rating-min" type="number" step="0.1" placeholder="Min" onChange={e => handleFilterChange('ratingMin', Number(e.target.value) || undefined)} />
+                                        <Input id="rating-max" type="number" step="0.1" placeholder="Max" onChange={e => handleFilterChange('ratingMax', Number(e.target.value) || undefined)} />
+                                    </div>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="trips-count">Minimum Number of Trips</Label>
-                                    <Input id="trips-count" type="number" placeholder="e.g., 50" onChange={e => handleFilterChange('tripsCount', Number(e.target.value))} />
+                                    <Label htmlFor="trips-count">Number of Trips (Range)</Label>
+                                    <div className="flex items-center gap-2">
+                                        <Input id="trips-count-min" type="number" placeholder="Min" onChange={e => handleFilterChange('tripsCountMin', Number(e.target.value) || undefined)} />
+                                        <Input id="trips-count-max" type="number" placeholder="Max" onChange={e => handleFilterChange('tripsCountMax', Number(e.target.value) || undefined)} />
+                                    </div>
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="license-expiry">License Expiry Before</Label>
@@ -405,8 +445,8 @@ export default function Statistics() {
                                 <div className="space-y-2">
                                     <Label htmlFor="wallet-balance">Wallet Balance (Range)</Label>
                                     <div className="flex items-center gap-2">
-                                        <Input id="wallet-balance-min" type="number" placeholder="Min" onChange={e => handleFilterChange('walletBalanceMin', Number(e.target.value))} />
-                                        <Input id="wallet-balance-max" type="number" placeholder="Max" onChange={e => handleFilterChange('walletBalanceMax', Number(e.target.value))} />
+                                        <Input id="wallet-balance-min" type="number" placeholder="Min" onChange={e => handleFilterChange('walletBalanceMin', Number(e.target.value) || undefined)} />
+                                        <Input id="wallet-balance-max" type="number" placeholder="Max" onChange={e => handleFilterChange('walletBalanceMax', Number(e.target.value) || undefined)} />
                                     </div>
                                 </div>
 
