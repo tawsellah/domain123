@@ -93,27 +93,21 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             }
 
             // --- Commission Refund Logic for single passenger ---
-            const pricingRef = ref(pricingDb, 'pricing/default');
-            const pricingSnap = await get(pricingRef);
-            const pricingData = pricingSnap.exists() ? pricingSnap.val() : {};
-            const vehicleType = trip.driver?.vehicleType || 'Sedan';
-            const tier = pricingData[vehicleType] || pricingData['Sedan'] || {};
-            
             let commissionToRefund = 0;
-            const pricePerSeat = trip.pricePerPassenger || 0;
-            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
-
-            let totalTripCommission = 0;
-            if (tier.commissionFixedEnabled) {
-                totalTripCommission += tier.commissionFixed || 0;
-            }
-            if (tier.commissionPercentageEnabled) {
-                const totalTripValue = pricePerSeat * numSeats;
-                totalTripCommission += (totalTripValue * (tier.commissionPercentage || 0)) / 100;
-            }
-
-            if (totalTripCommission > 0) {
-                commissionToRefund = totalTripCommission / numSeats;
+            const allTransactionsSnapshot = await get(ref(walletDb, `walletTransactions/${trip.driverId}`));
+            if (allTransactionsSnapshot.exists()) {
+                const transactions = allTransactionsSnapshot.val();
+                for (const txId in transactions) {
+                    const tx = transactions[txId];
+                    if (tx.tripId === trip.id && tx.type === 'trip_fee') {
+                        const originalCommission = Math.abs(tx.amount);
+                        const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
+                        if (numSeats > 0) {
+                             commissionToRefund = originalCommission / numSeats;
+                        }
+                        break; 
+                    }
+                }
             }
             
             if (commissionToRefund > 0) {
@@ -142,6 +136,12 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                     title: "Passenger Commission Refunded",
                     description: `Refunded ${commissionToRefund.toFixed(2)} JOD to driver's wallet for the canceled booking.`
                  });
+            } else {
+                 toast({
+                    variant: 'destructive',
+                    title: 'Refund Warning',
+                    description: 'Could not calculate or find original commission to refund for this passenger.',
+                });
             }
 
             const tripRef = ref(tripsDb, `currentTrips/${trip.id}/offeredSeatsConfig/${seat}`);
@@ -266,27 +266,21 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
 
         try {
             // --- Commission Refund Logic for single passenger ---
-            const pricingRef = ref(pricingDb, 'pricing/default');
-            const pricingSnap = await get(pricingRef);
-            const pricingData = pricingSnap.exists() ? pricingSnap.val() : {};
-            const vehicleType = trip.driver?.vehicleType || 'Sedan';
-            const tier = pricingData[vehicleType] || pricingData['Sedan'] || {};
-            
             let commissionToRefund = 0;
-            const pricePerSeat = trip.pricePerPassenger || 0;
-            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
-
-            let totalTripCommission = 0;
-            if (tier.commissionFixedEnabled) {
-                totalTripCommission += tier.commissionFixed || 0;
-            }
-            if (tier.commissionPercentageEnabled) {
-                const totalTripValue = pricePerSeat * numSeats;
-                totalTripCommission += (totalTripValue * (tier.commissionPercentage || 0)) / 100;
-            }
-
-            if (totalTripCommission > 0) {
-                commissionToRefund = totalTripCommission / numSeats;
+            const allTransactionsSnapshot = await get(ref(walletDb, `walletTransactions/${trip.driverId}`));
+             if (allTransactionsSnapshot.exists()) {
+                const transactions = allTransactionsSnapshot.val();
+                for (const txId in transactions) {
+                    const tx = transactions[txId];
+                    if (tx.tripId === trip.id && tx.type === 'trip_fee') {
+                        const originalCommission = Math.abs(tx.amount);
+                        const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
+                         if (numSeats > 0) {
+                             commissionToRefund = originalCommission / numSeats;
+                        }
+                        break; 
+                    }
+                }
             }
             
             if (commissionToRefund > 0) {
@@ -315,6 +309,12 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                     title: "Passenger Commission Refunded",
                     description: `Refunded ${commissionToRefund.toFixed(2)} JOD to driver's wallet for the transferred booking.`
                  });
+            } else {
+                 toast({
+                    variant: 'destructive',
+                    title: 'Refund Warning',
+                    description: 'Could not calculate or find original commission to refund for this passenger.',
+                });
             }
 
             // TODO: Implement the logic to assign the passenger to the new trip.
