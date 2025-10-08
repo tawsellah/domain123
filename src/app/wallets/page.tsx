@@ -40,7 +40,7 @@ type Transaction = {
     amount: number;
     date: number;
     description: string;
-    type: 'charge' | 'trip_earning' | 'deduct' | 'transfer';
+    type: 'charge' | 'trip_earning' | 'deduct' | 'transfer' | 'trip_fee';
     tripId?: string;
 };
 
@@ -356,20 +356,19 @@ export default function WalletsPage() {
 
   return (
     <div className="container mx-auto p-4 md:p-8">
-        <div className="flex justify-center mb-6">
-             <Button asChild variant="outline">
+      <div className="max-w-xl mx-auto space-y-12">
+        <div className="text-center">
+            <h1 className="text-3xl font-bold mb-4">Driver Wallets</h1>
+            <p className="text-muted-foreground mb-6">
+            Enter a driver's phone number to find their wallet information.
+            </p>
+            <Button asChild variant="outline">
                 <Link href="/">
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Back to Home
                 </Link>
             </Button>
         </div>
-      <div className="max-w-xl mx-auto space-y-12">
-        <div>
-            <h1 className="text-3xl font-bold mb-4 text-center">Driver Wallets</h1>
-            <p className="text-muted-foreground text-center mb-8">
-            Enter a driver's phone number to find their wallet information.
-            </p>
             
             <div className="flex w-full items-center space-x-2">
                 <div className="relative flex-grow">
@@ -555,6 +554,7 @@ export default function WalletsPage() {
                                                 tx.type === 'charge' ? 'bg-blue-100 text-blue-800' :
                                                 tx.type === 'deduct' ? 'bg-red-100 text-red-800' :
                                                 tx.type === 'transfer' ? 'bg-yellow-100 text-yellow-800' :
+                                                tx.type === 'trip_fee' ? 'bg-orange-100 text-orange-800' :
                                                 'bg-gray-100 text-gray-800'
                                             }`}>
                                                 {tx.type.replace('_', ' ')}
@@ -584,6 +584,5 @@ export default function WalletsPage() {
             />
         )}
       </div>
-    </div>
   );
 }

@@ -14,7 +14,7 @@ import { db } from "@/lib/firebase";
 import { customerDb } from "@/lib/firebase-customers";
 import { walletDb } from "@/lib/firebase-wallets";
 import { pricingDb } from "@/lib/firebase-pricing";
-import { ref, get, update, remove, set, push, serverTimestamp } from "firebase/database";
+import { ref, get, update, remove, set, push, serverTimestamp, query, orderByChild, equalTo } from "firebase/database";
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -107,56 +107,54 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                 
                 if (newStatus === 'cancelled' && cancellationData?.cancellationType === 'with_compensation') {
                     // --- Commission Refund Logic ---
-                    const totalSeats = Object.keys(trip.offeredSeatsConfig).length;
+                    const transactionsRef = ref(walletDb, `walletTransactions/${trip.driverId}`);
+                    const tripCommissionQuery = query(transactionsRef, orderByChild('tripId'), equalTo(trip.id));
+                    const commissionSnapshot = await get(tripCommissionQuery);
                     
-                    if (totalSeats > 0 && trip.driver?.vehicleType) {
-                        const pricingRef = ref(pricingDb, 'pricing/default');
-                        const pricingSnapshot = await get(pricingRef);
-                        const pricingConfig = pricingSnapshot.val();
-
-                        const vehicleType = trip.driver.vehicleType;
-                        const vehiclePricing = pricingConfig?.[vehicleType];
-
-                        if (vehiclePricing) {
-                            let totalCommissionRefund = 0;
-                            // The original commission was based on the trip's total potential value, not just booked seats.
-                            const totalPotentialTripValue = trip.pricePerPassenger * totalSeats;
-
-                            if (vehiclePricing.commissionFixedEnabled && vehiclePricing.commissionFixed > 0) {
-                                totalCommissionRefund += vehiclePricing.commissionFixed;
-                            }
-                            if (vehiclePricing.commissionPercentageEnabled && vehiclePricing.commissionPercentage > 0) {
-                                totalCommissionRefund += totalPotentialTripValue * (vehiclePricing.commissionPercentage / 100);
-                            }
-
-                            if (totalCommissionRefund > 0) {
-                                const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
-                                const walletSnapshot = await get(walletRef);
-                                const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
-                                const newBalance = currentBalance + totalCommissionRefund; // REFUND: Add the commission back
-
-                                await update(walletRef, { 
-                                    walletBalance: newBalance,
-                                    updatedAt: serverTimestamp()
-                                });
-
-                                const transactionsRef = ref(walletDb, `walletTransactions/${trip.driverId}`);
-                                const newTransactionRef = push(transactionsRef);
-                                await set(newTransactionRef, {
-                                    id: newTransactionRef.key,
-                                    amount: totalCommissionRefund,
-                                    date: serverTimestamp(),
-                                    description: `Commission refund for cancelled trip #${trip.tripReferenceNumber}`,
-                                    type: 'charge', // Use 'charge' for crediting the wallet
-                                    tripId: trip.id
-                                });
-
-                                toast({
-                                    title: "Commission Refunded",
-                                    description: `Refunded ${totalCommissionRefund.toFixed(2)} JOD to driver's wallet.`
-                                });
+                    let commissionToRefund = 0;
+                    if (commissionSnapshot.exists()) {
+                        const transactions = commissionSnapshot.val();
+                        for (const txId in transactions) {
+                            // Find the original commission deduction transaction
+                            if (transactions[txId].type === 'trip_fee') {
+                                commissionToRefund = transactions[txId].amount;
+                                break;
                             }
                         }
+                    }
+
+                    if (commissionToRefund > 0) {
+                        const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
+                        const walletSnapshot = await get(walletRef);
+                        const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
+                        const newBalance = currentBalance + commissionToRefund;
+
+                        await update(walletRef, { 
+                            walletBalance: newBalance,
+                            updatedAt: serverTimestamp()
+                        });
+
+                        const newTransactionRef = push(transactionsRef);
+                        await set(newTransactionRef, {
+                            id: newTransactionRef.key,
+                            amount: commissionToRefund,
+                            date: serverTimestamp(),
+                            description: `Commission refund for cancelled trip #${trip.tripReferenceNumber}`,
+                            type: 'charge', // Use 'charge' to credit the wallet
+                            tripId: trip.id
+                        });
+
+                        toast({
+                            title: "Commission Refunded",
+                            description: `Refunded ${commissionToRefund.toFixed(2)} JOD to driver's wallet.`
+                        });
+                    } else {
+                        console.warn(`Could not find original commission transaction for trip ${trip.id} to refund.`);
+                        toast({
+                            variant: 'destructive',
+                            title: 'Refund Warning',
+                            description: 'Could not find the original commission transaction to refund.'
+                        });
                     }
                     tripData.cancellationReason = cancellationData.reason;
                     tripData.cancellationType = cancellationData.cancellationType;
@@ -496,5 +494,7 @@ export default function Home() {
     </div>
   );
 }
+
+    
 
     
