@@ -14,7 +14,7 @@ import { db } from "@/lib/firebase";
 import { customerDb } from "@/lib/firebase-customers";
 import { walletDb } from "@/lib/firebase-wallets";
 import { pricingDb } from "@/lib/firebase-pricing";
-import { ref, get, update, remove, set, push, serverTimestamp, query, orderByChild, equalTo } from "firebase/database";
+import { ref, get, update, remove, set, push, serverTimestamp } from "firebase/database";
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -100,18 +100,15 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             const tier = pricingData[vehicleType] || pricingData['Sedan'] || {};
             
             let commissionToRefund = 0;
-            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
-            let totalTripCommission = 0;
+            const pricePerSeat = trip.pricePerPassenger || 0;
 
             if (tier.commissionFixedEnabled) {
-                totalTripCommission += tier.commissionFixed || 0;
+                const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
+                commissionToRefund += (tier.commissionFixed || 0) / numSeats;
             }
             if (tier.commissionPercentageEnabled) {
-                const totalTripValue = trip.pricePerPassenger * numSeats;
-                totalTripCommission += (totalTripValue * (tier.commissionPercentage || 0)) / 100;
+                commissionToRefund += (pricePerSeat * (tier.commissionPercentage || 0)) / 100;
             }
-
-            commissionToRefund = totalTripCommission / numSeats;
             
             if (commissionToRefund > 0) {
                  const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
@@ -270,18 +267,15 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
             const tier = pricingData[vehicleType] || pricingData['Sedan'] || {};
             
             let commissionToRefund = 0;
-            const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
-            let totalTripCommission = 0;
+            const pricePerSeat = trip.pricePerPassenger || 0;
 
             if (tier.commissionFixedEnabled) {
-                totalTripCommission += tier.commissionFixed || 0;
+                const numSeats = Object.keys(trip.offeredSeatsConfig).length || 4;
+                commissionToRefund += (tier.commissionFixed || 0) / numSeats;
             }
             if (tier.commissionPercentageEnabled) {
-                const totalTripValue = trip.pricePerPassenger * numSeats;
-                totalTripCommission += (totalTripValue * (tier.commissionPercentage || 0)) / 100;
+                commissionToRefund += (pricePerSeat * (tier.commissionPercentage || 0)) / 100;
             }
-
-            commissionToRefund = totalTripCommission / numSeats;
             
             if (commissionToRefund > 0) {
                  const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
@@ -497,17 +491,14 @@ export default function Home() {
                 currentTripsSnap,
                 finishedTripsSnap,
                 driversSnap,
-                customersSnap
             ] = await Promise.all([
                 get(ref(tripsDb, 'currentTrips')),
                 get(ref(tripsDb, 'finishedTrips')),
                 get(ref(db, 'users')),
-                get(ref(customerDb, 'users')),
             ]);
             
             const allTrips = { ...currentTripsSnap.val(), ...finishedTripsSnap.val() };
             const driversData = driversSnap.val() || {};
-            const customersData = customersSnap.val() || {};
 
             const foundTrips: Trip[] = [];
             

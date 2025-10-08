@@ -216,9 +216,9 @@ export default function WalletsPage() {
         // Add transaction record
         const transactionsRef = ref(walletDb, `walletTransactions/${driverId}`);
         const newTransactionRef = push(transactionsRef);
-        await update(newTransactionRef, {
+        await set(newTransactionRef, {
             id: newTransactionRef.key,
-            amount,
+            amount: transactionType === 'charge' ? amount : -amount,
             description,
             date: serverTimestamp(),
             type: transactionType,
@@ -304,6 +304,7 @@ export default function WalletsPage() {
         const walletSnapshot = await get(walletRef);
         const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
         let newBalance = currentBalance;
+        let transactionAmount = amount;
 
         if (type === 'Add') {
           newBalance += amount;
@@ -314,6 +315,7 @@ export default function WalletsPage() {
             return;
           }
           newBalance -= amount;
+          transactionAmount = -amount;
         }
 
         const newTransactionRef = push(ref(walletDb, `walletTransactions/${driverId}`));
@@ -323,7 +325,7 @@ export default function WalletsPage() {
         updates[`/wallets/${driverId}/updatedAt`] = serverTimestamp();
         updates[`/walletTransactions/${driverId}/${newTransactionRef.key}`] = {
             id: newTransactionRef.key,
-            amount: amount,
+            amount: transactionAmount,
             description: bulkDescription,
             date: serverTimestamp(),
             type: transactionType,
@@ -567,7 +569,7 @@ export default function WalletsPage() {
                                             </span>
                                         </TableCell>
                                         <TableCell>{tx.description}</TableCell>
-                                        <TableCell className={`text-right font-medium ${tx.type === 'trip_earning' || tx.type === 'charge' ? 'text-green-600' : 'text-red-600'}`}>
+                                        <TableCell className={`text-right font-medium ${tx.amount > 0 ? 'text-green-600' : 'text-red-600'}`}>
                                            {tx.amount.toFixed(2)} JOD
                                         </TableCell>
                                         <TableCell className="text-right font-medium">
