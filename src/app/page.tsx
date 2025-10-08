@@ -107,8 +107,7 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                 
                 if (newStatus === 'cancelled' && cancellationData?.cancellationType === 'with_compensation') {
                     // --- Commission Refund Logic ---
-                    const transactionsRef = ref(walletDb, `walletTransactions/${trip.driverId}`);
-                    const allTransactionsSnapshot = await get(transactionsRef);
+                    const allTransactionsSnapshot = await get(ref(walletDb, `walletTransactions/${trip.driverId}`));
                     
                     let commissionToRefund = 0;
                     if (allTransactionsSnapshot.exists()) {
@@ -116,7 +115,9 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                         // Filter transactions on the client side
                         for (const txId in transactions) {
                             if (transactions[txId].tripId === trip.id && transactions[txId].type === 'trip_fee') {
-                                commissionToRefund = transactions[txId].amount;
+                                // We found the original commission deduction, get the amount.
+                                // The amount is stored as a negative value, so we take its absolute value for the refund.
+                                commissionToRefund = Math.abs(transactions[txId].amount);
                                 break;
                             }
                         }
@@ -133,13 +134,13 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                             updatedAt: serverTimestamp()
                         });
 
-                        const newTransactionRef = push(transactionsRef);
+                        const newTransactionRef = push(ref(walletDb, `walletTransactions/${trip.driverId}`));
                         await set(newTransactionRef, {
                             id: newTransactionRef.key,
                             amount: commissionToRefund,
                             date: serverTimestamp(),
                             description: `Commission refund for cancelled trip #${trip.tripReferenceNumber}`,
-                            type: 'charge', // Use 'charge' to credit the wallet
+                            type: 'charge', // 'charge' credits the wallet
                             tripId: trip.id
                         });
 
@@ -159,6 +160,9 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                     tripData.cancellationType = cancellationData.cancellationType;
                 } else if (newStatus === 'cancelled') {
                      tripData.cancellationType = cancellationData?.cancellationType;
+                     if(cancellationData?.reason) {
+                        tripData.cancellationReason = cancellationData.reason;
+                     }
                 }
 
                 tripData.status = newStatus;
@@ -493,9 +497,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
-
-    
-
-    
