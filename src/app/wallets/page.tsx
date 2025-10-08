@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { walletDb } from '@/lib/firebase-wallets';
 import { db } from '@/lib/firebase';
-import { ref, get, update, push, serverTimestamp } from 'firebase/database';
+import { ref, get, update, push, serverTimestamp, set } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Wallet, Search, User, Loader2, PlusCircle, MinusCircle, Send, ArrowLeft } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -597,3 +597,5 @@ export default function WalletsPage() {
     </div>
   );
 }
+
+    
