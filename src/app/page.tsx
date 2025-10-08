@@ -25,6 +25,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { AssignTripDialog, type AssignTripFormData } from "@/components/AssignTripDialog";
 import { CancelTripDialog, type CancelTripFormData } from "@/components/CancelTripDialog";
@@ -67,7 +68,7 @@ type Trip = {
     pricePerPassenger: number;
     status: string;
     offeredSeatsConfig: OfferedSeatsConfig;
-    history?: TripHistoryEntry[];
+    history?: { [key: string]: TripHistoryEntry };
     driver?: { fullName: string; phone: string, vehicleType?: string; };
     passengers?: ({ seat: string } & Passenger)[];
 };
@@ -248,8 +249,10 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
 
                 tripData.status = newStatus;
                 if (!tripData.history) tripData.history = {};
-                tripData.history[newHistoryEntryRef.key] = await get(newHistoryEntryRef).then(snap => snap.val());
-
+                const newHistoryEntry = await get(newHistoryEntryRef).then(snap => snap.val());
+                if(newHistoryEntry) {
+                    tripData.history[newHistoryEntryRef.key] = newHistoryEntry;
+                }
 
                 const updates: { [key: string]: any } = {};
                 updates[`/currentTrips/${trip.id}`] = null;
