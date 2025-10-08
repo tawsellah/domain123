@@ -87,13 +87,60 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
 
     const handleCancelBooking = async (seat: string) => {
         try {
+            const passenger = trip.passengers?.find(p => p.seat === seat);
+            if (!passenger) {
+                throw new Error("Passenger not found for the selected seat.");
+            }
+
+            // --- Commission Refund Logic for single passenger ---
+            const pricingRef = ref(pricingDb, 'pricing/default');
+            const pricingSnap = await get(pricingRef);
+            const pricingData = pricingSnap.exists() ? pricingSnap.val() : {};
+            const vehicleType = trip.driver?.vehicleType || 'Sedan';
+            const tier = pricingData[vehicleType] || pricingData['Sedan'] || {};
+            
+            let commissionToRefund = 0;
+            if (tier.commissionFixedEnabled) {
+                commissionToRefund += tier.commissionFixed || 0;
+            }
+            if (tier.commissionPercentageEnabled) {
+                commissionToRefund += (trip.pricePerPassenger * (tier.commissionPercentage || 0)) / 100;
+            }
+            
+            if (commissionToRefund > 0) {
+                 const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
+                 const walletSnapshot = await get(walletRef);
+                 const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
+                 const newBalance = currentBalance + commissionToRefund;
+                 
+                 await update(walletRef, { 
+                     walletBalance: newBalance,
+                     updatedAt: serverTimestamp()
+                 });
+
+                 const newTransactionRef = push(ref(walletDb, `walletTransactions/${trip.driverId}`));
+                 await set(newTransactionRef, {
+                     id: newTransactionRef.key,
+                     amount: commissionToRefund,
+                     date: serverTimestamp(),
+                     description: `Commission refund for canceled passenger on trip #${trip.tripReferenceNumber}`,
+                     type: 'charge', 
+                     tripId: trip.id
+                 });
+                 
+                 toast({
+                    title: "Passenger Commission Refunded",
+                    description: `Refunded ${commissionToRefund.toFixed(2)} JOD to driver's wallet for the canceled booking.`
+                 });
+            }
+
             const tripRef = ref(tripsDb, `currentTrips/${trip.id}/offeredSeatsConfig/${seat}`);
             await set(tripRef, true);
             toast({ title: "Success", description: "Booking has been cancelled." });
             onActionComplete();
         } catch (error: any) {
             console.error("Failed to cancel booking:", error);
-            toast({ variant: "destructive", title: "Error", description: "Could not cancel booking." });
+            toast({ variant: "destructive", title: "Error", description: error.message || "Could not cancel booking." });
         }
     };
 
@@ -115,8 +162,6 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                         // Filter transactions on the client side
                         for (const txId in transactions) {
                             if (transactions[txId].tripId === trip.id && transactions[txId].type === 'trip_fee') {
-                                // We found the original commission deduction, get the amount.
-                                // The amount is stored as a negative value, so we take its absolute value for the refund.
                                 commissionToRefund = Math.abs(transactions[txId].amount);
                                 break;
                             }
@@ -192,14 +237,64 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
     };
 
     const handleAssignTrip = async ({ newTripRefNumber }: { newTripRefNumber: string }) => {
-        // TODO: Implement the logic to assign the passenger to the new trip.
-        // This is a placeholder for now.
-        console.log(`Assigning passenger ${selectedPassenger?.passenger.fullName} to trip ${newTripRefNumber}`);
-        toast({
-            title: "Feature in progress",
-            description: `Would assign passenger to trip #${newTripRefNumber}. Full logic not yet implemented.`,
-        });
-        setIsAssignDialogOpen(false);
+        if (!selectedPassenger) return;
+
+        try {
+            // --- Commission Refund Logic for single passenger ---
+            const pricingRef = ref(pricingDb, 'pricing/default');
+            const pricingSnap = await get(pricingRef);
+            const pricingData = pricingSnap.exists() ? pricingSnap.val() : {};
+            const vehicleType = trip.driver?.vehicleType || 'Sedan';
+            const tier = pricingData[vehicleType] || pricingData['Sedan'] || {};
+            
+            let commissionToRefund = 0;
+            if (tier.commissionFixedEnabled) {
+                commissionToRefund += tier.commissionFixed || 0;
+            }
+            if (tier.commissionPercentageEnabled) {
+                commissionToRefund += (trip.pricePerPassenger * (tier.commissionPercentage || 0)) / 100;
+            }
+            
+            if (commissionToRefund > 0) {
+                 const walletRef = ref(walletDb, `wallets/${trip.driverId}`);
+                 const walletSnapshot = await get(walletRef);
+                 const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
+                 const newBalance = currentBalance + commissionToRefund;
+                 
+                 await update(walletRef, { 
+                     walletBalance: newBalance,
+                     updatedAt: serverTimestamp()
+                 });
+
+                 const newTransactionRef = push(ref(walletDb, `walletTransactions/${trip.driverId}`));
+                 await set(newTransactionRef, {
+                     id: newTransactionRef.key,
+                     amount: commissionToRefund,
+                     date: serverTimestamp(),
+                     description: `Commission refund for transferred passenger on trip #${trip.tripReferenceNumber}`,
+                     type: 'charge', 
+                     tripId: trip.id
+                 });
+                 
+                 toast({
+                    title: "Passenger Commission Refunded",
+                    description: `Refunded ${commissionToRefund.toFixed(2)} JOD to driver's wallet for the transferred booking.`
+                 });
+            }
+
+            // TODO: Implement the logic to assign the passenger to the new trip.
+            // This is a placeholder for now.
+            console.log(`Assigning passenger ${selectedPassenger?.passenger.fullName} to trip ${newTripRefNumber}`);
+            toast({
+                title: "Feature in progress",
+                description: `Would assign passenger to trip #${newTripRefNumber}. Full logic not yet implemented.`,
+            });
+            setIsAssignDialogOpen(false);
+            
+        } catch (error: any) {
+            console.error("Failed to assign trip:", error);
+            toast({ variant: "destructive", title: "Error", description: error.message || "Could not assign trip." });
+        }
     };
 
     return (
