@@ -107,9 +107,9 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                 
                 if (newStatus === 'cancelled' && cancellationData?.cancellationType === 'with_compensation') {
                     // --- Commission Refund Logic ---
-                    const bookedSeatsCount = Object.values(trip.offeredSeatsConfig).filter(s => typeof s === 'object').length;
+                    const totalSeats = Object.keys(trip.offeredSeatsConfig).length;
                     
-                    if (bookedSeatsCount > 0 && trip.driver?.vehicleType) {
+                    if (totalSeats > 0 && trip.driver?.vehicleType) {
                         const pricingRef = ref(pricingDb, 'pricing/default');
                         const pricingSnapshot = await get(pricingRef);
                         const pricingConfig = pricingSnapshot.val();
@@ -119,13 +119,14 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
 
                         if (vehiclePricing) {
                             let totalCommissionRefund = 0;
-                            const totalTripValue = trip.pricePerPassenger * bookedSeatsCount;
+                            // The original commission was based on the trip's total potential value, not just booked seats.
+                            const totalPotentialTripValue = trip.pricePerPassenger * totalSeats;
 
                             if (vehiclePricing.commissionFixedEnabled && vehiclePricing.commissionFixed > 0) {
                                 totalCommissionRefund += vehiclePricing.commissionFixed;
                             }
                             if (vehiclePricing.commissionPercentageEnabled && vehiclePricing.commissionPercentage > 0) {
-                                totalCommissionRefund += totalTripValue * (vehiclePricing.commissionPercentage / 100);
+                                totalCommissionRefund += totalPotentialTripValue * (vehiclePricing.commissionPercentage / 100);
                             }
 
                             if (totalCommissionRefund > 0) {
@@ -495,3 +496,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
