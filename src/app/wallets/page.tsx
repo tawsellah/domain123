@@ -462,9 +462,9 @@ export default function WalletsPage() {
                     </Card>
                 )}
             </div>
-        </div>
+      </div>
 
-        <Card>
+        <Card className="mt-12">
             <CardHeader>
                 <CardTitle>Bulk Wallet Operations</CardTitle>
                 <CardDescription>Add or deduct funds from multiple wallets at once.</CardDescription>
@@ -583,6 +583,8 @@ export default function WalletsPage() {
                 currentBalance={searchResult?.wallet.walletBalance || 0}
             />
         )}
-      </div>
+    </div>
   );
 }
+
+    

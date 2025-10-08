@@ -108,15 +108,14 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                 if (newStatus === 'cancelled' && cancellationData?.cancellationType === 'with_compensation') {
                     // --- Commission Refund Logic ---
                     const transactionsRef = ref(walletDb, `walletTransactions/${trip.driverId}`);
-                    const tripCommissionQuery = query(transactionsRef, orderByChild('tripId'), equalTo(trip.id));
-                    const commissionSnapshot = await get(tripCommissionQuery);
+                    const allTransactionsSnapshot = await get(transactionsRef);
                     
                     let commissionToRefund = 0;
-                    if (commissionSnapshot.exists()) {
-                        const transactions = commissionSnapshot.val();
+                    if (allTransactionsSnapshot.exists()) {
+                        const transactions = allTransactionsSnapshot.val();
+                        // Filter transactions on the client side
                         for (const txId in transactions) {
-                            // Find the original commission deduction transaction
-                            if (transactions[txId].type === 'trip_fee') {
+                            if (transactions[txId].tripId === trip.id && transactions[txId].type === 'trip_fee') {
                                 commissionToRefund = transactions[txId].amount;
                                 break;
                             }
@@ -494,6 +493,8 @@ export default function Home() {
     </div>
   );
 }
+
+    
 
     
 
