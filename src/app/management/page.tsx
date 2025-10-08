@@ -4,17 +4,19 @@
 import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, Save, Loader2, FileDown } from "lucide-react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { customerDb } from '@/lib/firebase-customers';
-import { ref, get, set } from 'firebase/database';
+import { codesDb } from '@/lib/firebase-codes';
+import { ref, get, set, push, serverTimestamp } from 'firebase/database';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import * as XLSX from 'xlsx';
 
 type AppInfo = {
     appName: string;
@@ -43,6 +45,11 @@ export default function Management() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
+
+  const [numberOfCodes, setNumberOfCodes] = useState(10);
+  const [codeAmount, setCodeAmount] = useState(1);
+  const [generatingCodes, setGeneratingCodes] = useState(false);
+
 
   useEffect(() => {
     const fetchInfo = async () => {
@@ -137,11 +144,67 @@ export default function Management() {
     setCustomerAppInfo(prev => prev ? { ...prev, [field]: value } : null);
   };
   
+  const handleGenerateCodes = async () => {
+    if (numberOfCodes <= 0 || codeAmount <= 0) {
+        toast({
+            variant: 'destructive',
+            title: 'Invalid Input',
+            description: 'Number of codes and amount must be greater than zero.'
+        });
+        return;
+    }
+    setGeneratingCodes(true);
+
+    try {
+        const codesRef = ref(codesDb, 'topUpCodes');
+        const generatedCodes = [];
+
+        for (let i = 0; i < numberOfCodes; i++) {
+            const newCodeRef = push(codesRef);
+            const code = Math.random().toString(36).substring(2, 10).toUpperCase();
+            
+            const newCodeData = {
+                amount: codeAmount,
+                code: code,
+                createdAt: serverTimestamp(),
+                status: 'unused',
+                driverId: null,
+                usedAt: null,
+            };
+            
+            await set(newCodeRef, newCodeData);
+            generatedCodes.push({ Code: code, Amount: codeAmount });
+        }
+
+        toast({
+            title: 'Success!',
+            description: `${numberOfCodes} codes have been generated successfully.`
+        });
+        
+        // Export to Excel
+        const worksheet = XLSX.utils.json_to_sheet(generatedCodes);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Top-up Codes");
+        XLSX.writeFile(workbook, `TopUpCodes_${new Date().toISOString()}.xlsx`);
+
+
+    } catch (error: any) {
+        console.error("Error generating codes:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to generate codes.'
+        });
+    } finally {
+        setGeneratingCodes(false);
+    }
+  };
+
   const renderInfoCard = (
       title: string,
       description: string,
       appInfo: AppInfo,
-      handler: (field: keyof AppInfo, value: string) => void
+      handler: (field: keyof AppInfo, value: any) => void
   ) => {
       return (
         <Card>
@@ -307,6 +370,40 @@ export default function Management() {
                 handleCustomerInputChange
             )}
         </div>
+        <Card>
+            <CardHeader>
+                <CardTitle>Top-up Code Generation</CardTitle>
+                <CardDescription>Generate bulk top-up codes and export them to Excel.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                    <Label htmlFor="number-of-codes">Number of Codes</Label>
+                    <Input 
+                        id="number-of-codes" 
+                        type="number"
+                        value={numberOfCodes}
+                        onChange={(e) => setNumberOfCodes(Number(e.target.value))}
+                        placeholder="e.g., 100"
+                    />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="code-amount">Amount (Value) per Code</Label>
+                     <Input 
+                        id="code-amount" 
+                        type="number"
+                        value={codeAmount}
+                        onChange={(e) => setCodeAmount(Number(e.target.value))}
+                        placeholder="e.g., 5"
+                    />
+                </div>
+            </CardContent>
+            <CardContent>
+                <Button onClick={handleGenerateCodes} disabled={generatingCodes} className="w-full">
+                    {generatingCodes ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+                    {generatingCodes ? 'Generating...' : 'Generate Codes & Export'}
+                </Button>
+            </CardContent>
+        </Card>
       </div>
 
     </div>
