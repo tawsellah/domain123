@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, SlidersHorizontal, X, FileDown } from "lucide-react";
+import { ArrowLeft, SlidersHorizontal, X, FileDown, BookOpen, Ban, CheckCircle, Car, Wallet, ArrowUpCircle, ArrowDownCircle } from "lucide-react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -20,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DatePickerWithRangeFilter } from "@/components/DatePickerWithRangeFilter";
 import * as XLSX from 'xlsx';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 
 type FilterState = {
@@ -63,6 +64,29 @@ type FilterState = {
     timeMax?: string;
 };
 
+type SummaryData = {
+    totalTrips: number;
+    cancelledTrips: number;
+    completedTrips: number;
+    totalBookings: number;
+    uniqueDrivers: number;
+    walletCharges: number;
+    walletDeductions: number;
+};
+
+const StatCard = ({ title, value, icon, description }: { title: string, value: string | number, icon: React.ReactNode, description: string }) => (
+    <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">{title}</CardTitle>
+            {icon}
+        </CardHeader>
+        <CardContent>
+            <div className="text-2xl font-bold">{value}</div>
+            <p className="text-xs text-muted-foreground">{description}</p>
+        </CardContent>
+    </Card>
+);
+
 export default function Statistics() {
     const [filters, setFilters] = useState<FilterState>({});
     const [startPoints, setStartPoints] = useState<string[]>([]);
@@ -70,6 +94,7 @@ export default function Statistics() {
     const [loadingLocations, setLoadingLocations] = useState(true);
     const [loading, setLoading] = useState(false);
     const [results, setResults] = useState<any[]>([]);
+    const [summaryData, setSummaryData] = useState<SummaryData | null>(null);
     const { toast } = useToast();
 
     useEffect(() => {
@@ -116,11 +141,13 @@ export default function Statistics() {
     const handleApplyFilters = async () => {
         setLoading(true);
         setResults([]);
+        setSummaryData(null);
         try {
-            const [driversSnap, customersSnap, walletsSnap, currentTripsSnap, finishedTripsSnap] = await Promise.all([
+            const [driversSnap, customersSnap, walletsSnap, walletTransactionsSnap, currentTripsSnap, finishedTripsSnap] = await Promise.all([
                 get(ref(db, 'users')),
                 get(ref(customerDb, 'users')),
                 get(ref(walletDb, 'wallets')),
+                get(ref(walletDb, 'walletTransactions')),
                 get(ref(tripsDb, 'currentTrips')),
                 get(ref(tripsDb, 'finishedTrips')),
             ]);
@@ -128,6 +155,7 @@ export default function Statistics() {
             const drivers = driversSnap.exists() ? driversSnap.val() : {};
             const customers = customersSnap.exists() ? customersSnap.val() : {};
             const wallets = walletsSnap.exists() ? walletsSnap.val() : {};
+            const walletTransactions = walletTransactionsSnap.exists() ? walletTransactionsSnap.val() : {};
             const allTrips = { 
                 ...(currentTripsSnap.exists() ? currentTripsSnap.val() : {}),
                 ...(finishedTripsSnap.exists() ? finishedTripsSnap.val() : {})
@@ -215,6 +243,49 @@ export default function Statistics() {
             });
             
             setResults(filteredResults);
+
+            // --- CALCULATE SUMMARY DATA ---
+            if (filteredResults.length > 0) {
+                const uniqueDriverIds = new Set<string>();
+                let totalBookings = 0;
+                let walletCharges = 0;
+                let walletDeductions = 0;
+
+                filteredResults.forEach(trip => {
+                    uniqueDriverIds.add(trip.driverId);
+                    totalBookings += trip.passengers.length;
+                });
+                
+                const driverIdArray = Array.from(uniqueDriverIds);
+
+                driverIdArray.forEach(driverId => {
+                    const transactions = walletTransactions[driverId] || {};
+                    for (const txId in transactions) {
+                        const tx = transactions[txId];
+                        const txDate = new Date(tx.date);
+
+                        if (filters.dateRange?.from && txDate < filters.dateRange.from) continue;
+                        if (filters.dateRange?.to && txDate > filters.dateRange.to) continue;
+
+                        if (tx.type === 'charge') {
+                            walletCharges += tx.amount;
+                        } else if (tx.type === 'deduct') {
+                            walletDeductions += Math.abs(tx.amount);
+                        }
+                    }
+                });
+
+                setSummaryData({
+                    totalTrips: filteredResults.length,
+                    cancelledTrips: filteredResults.filter(t => t.status === 'cancelled' || t.status === 'system-cancelled').length,
+                    completedTrips: filteredResults.filter(t => t.status === 'completed').length,
+                    totalBookings: totalBookings,
+                    uniqueDrivers: uniqueDriverIds.size,
+                    walletCharges,
+                    walletDeductions,
+                });
+            }
+            
             toast({ title: 'Success', description: `Found ${filteredResults.length} matching records.` });
 
         } catch (error: any) {
@@ -228,7 +299,7 @@ export default function Statistics() {
     const handleResetFilters = () => {
         setFilters({});
         setResults([]);
-        // This is a simple reset. A more robust solution might involve resetting form elements individually.
+        setSummaryData(null);
     };
 
     const handleExport = () => {
@@ -271,7 +342,7 @@ export default function Statistics() {
                     'Passenger ID': 'N/A',
                     'Passenger Name': 'N/A',
                     'Passenger Phone': 'N/A',
-                    'Passenger Gender': 'N\A',
+                    'Passenger Gender': 'N\\A',
                     'Booked Seat': 'N/A',
                     'Payment Method': 'N/A',
                 }];
@@ -504,7 +575,22 @@ export default function Statistics() {
                 </div>
             )}
 
-            {!loading && results.length === 0 && (
+            {!loading && summaryData && (
+                <div className="mb-8">
+                     <h2 className="text-2xl font-bold mb-4">Summary</h2>
+                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                        <StatCard title="Total Trips" value={summaryData.totalTrips} icon={<BookOpen className="h-4 w-4 text-muted-foreground" />} description="Total trips in selected range." />
+                        <StatCard title="Completed Trips" value={summaryData.completedTrips} icon={<CheckCircle className="h-4 w-4 text-muted-foreground" />} description="Successfully completed trips." />
+                        <StatCard title="Cancelled Trips" value={summaryData.cancelledTrips} icon={<Ban className="h-4 w-4 text-muted-foreground" />} description="Cancelled by system or admin." />
+                        <StatCard title="Total Bookings" value={summaryData.totalBookings} icon={<BookOpen className="h-4 w-4 text-muted-foreground" />} description="Total passenger bookings." />
+                        <StatCard title="Unique Drivers" value={summaryData.uniqueDrivers} icon={<Car className="h-4 w-4 text-muted-foreground" />} description="Distinct drivers who created trips." />
+                         <StatCard title="Total Charges" value={`${summaryData.walletCharges.toFixed(2)} JOD`} icon={<ArrowUpCircle className="h-4 w-4 text-muted-foreground" />} description="Total wallet charges (top-ups)." />
+                        <StatCard title="Total Deductions" value={`${summaryData.walletDeductions.toFixed(2)} JOD`} icon={<ArrowDownCircle className="h-4 w-4 text-muted-foreground" />} description="Total wallet deductions." />
+                     </div>
+                </div>
+            )}
+
+            {!loading && results.length === 0 && !summaryData &&(
                  <div className="text-center py-16 bg-muted/20 rounded-lg">
                     <h2 className="text-xl font-medium text-muted-foreground">Select filters to view statistics</h2>
                     <p className="text-sm text-muted-foreground">Data will be displayed here once you apply filters.</p>
@@ -524,6 +610,9 @@ export default function Statistics() {
                         {JSON.stringify(results, null, 2)}
                     </pre>
                 </div>
+            )}
+             {!loading && results.length === 0 && summaryData && (
+                <p className="text-center text-muted-foreground mt-8">No detailed trip records match the criteria, but summary data is available.</p>
             )}
 
         </div>
