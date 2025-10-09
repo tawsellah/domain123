@@ -35,6 +35,7 @@ type Trip = {
   status?: string;
   tripDateTime?: string;
   tripPrice?: number;
+  tripReferenceNumber?: number;
 };
 
 const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: string, value: string | number | undefined | null }) => (
@@ -80,7 +81,7 @@ export default function CustomerDetailPage({ params }: { params: { customerId: s
                 const tripsList: Trip[] = Object.keys(tripsData).map(key => ({
                     id: key,
                     ...tripsData[key]
-                }));
+                })).sort((a, b) => (b.bookedAt ?? 0) - (a.bookedAt ?? 0));
                 setTrips(tripsList);
             }
 
@@ -222,6 +223,7 @@ export default function CustomerDetailPage({ params }: { params: { customerId: s
                              <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Trip Ref #</TableHead>
                                         <TableHead>From</TableHead>
                                         <TableHead>To</TableHead>
                                         <TableHead>Trip Date</TableHead>
@@ -234,6 +236,13 @@ export default function CustomerDetailPage({ params }: { params: { customerId: s
                                 <TableBody>
                                     {trips.map((trip) => (
                                         <TableRow key={trip.id}>
+                                             <TableCell>
+                                                {trip.tripReferenceNumber ? (
+                                                <Link href={`/?tripRef=${trip.tripReferenceNumber}`} className="text-primary hover:underline">
+                                                    {trip.tripReferenceNumber}
+                                                </Link>
+                                                ) : 'N/A'}
+                                            </TableCell>
                                             <TableCell>{trip.departureCityValue}</TableCell>
                                             <TableCell>{trip.arrivalCityValue}</TableCell>
                                             <TableCell>{trip.tripDateTime ? new Date(trip.tripDateTime).toLocaleString() : 'N/A'}</TableCell>
@@ -242,6 +251,7 @@ export default function CustomerDetailPage({ params }: { params: { customerId: s
                                                 <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
                                                     trip.status === 'booked' ? 'bg-green-100 text-green-800' :
                                                     trip.status === 'system-cancelled' ? 'bg-red-100 text-red-800' :
+                                                    trip.status === 'user-cancelled' ? 'bg-yellow-100 text-yellow-800' :
                                                     'bg-gray-100 text-gray-800'
                                                 }`}>
                                                     {trip.status}
