@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { walletDb } from '@/lib/firebase-wallets';
+import { tripsDb } from '@/lib/firebase-trips';
 import { ref, get, update, serverTimestamp } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -17,6 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { BlockDriverDialog } from '@/components/BlockDriverDialog';
 import Link from 'next/link';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 
 type Driver = {
@@ -46,6 +48,16 @@ type Driver = {
   blockExpiresAt?: number;
 };
 
+type Trip = {
+  id: string;
+  tripReferenceNumber?: number;
+  startPoint?: string;
+  destination?: string;
+  dateTime?: string;
+  pricePerPassenger?: number;
+  status?: string;
+};
+
 const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: string, value: string | number | undefined | null }) => (
     <div className="flex items-start gap-4">
         <div className="text-muted-foreground mt-1">{icon}</div>
@@ -58,6 +70,7 @@ const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: stri
 
 export default function DriverDetailPage({ params }: { params: { driverId: string } }) {
     const [driver, setDriver] = useState<Driver | null>(null);
+    const [trips, setTrips] = useState<Trip[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -67,14 +80,21 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
     const { toast } = useToast();
     const driverId = params.driverId as string;
 
-    const fetchDriver = async () => {
+    const fetchDriverAndTrips = async () => {
         if (!driverId) return;
         setLoading(true);
         try {
             const driverRef = ref(db, `users/${driverId}`);
             const walletRef = ref(walletDb, `wallets/${driverId}`);
+            const currentTripsRef = ref(tripsDb, 'currentTrips');
+            const finishedTripsRef = ref(tripsDb, 'finishedTrips');
 
-            const [driverSnapshot, walletSnapshot] = await Promise.all([get(driverRef), get(walletRef)]);
+            const [driverSnapshot, walletSnapshot, currentTripsSnap, finishedTripsSnap] = await Promise.all([
+                get(driverRef), 
+                get(walletRef),
+                get(currentTripsRef),
+                get(finishedTripsRef)
+            ]);
             
             if (driverSnapshot.exists()) {
                 const driverData = driverSnapshot.val();
@@ -88,6 +108,21 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
             } else {
                 setError('Driver not found.');
             }
+
+            const allTrips = { 
+                ...(currentTripsSnap.exists() ? currentTripsSnap.val() : {}),
+                ...(finishedTripsSnap.exists() ? finishedTripsSnap.val() : {})
+            };
+            
+            const driverTrips: Trip[] = [];
+            for (const tripId in allTrips) {
+                if (allTrips[tripId].driverId === driverId) {
+                    driverTrips.push({ id: tripId, ...allTrips[tripId] });
+                }
+            }
+            setTrips(driverTrips.sort((a,b) => new Date(b.dateTime!).getTime() - new Date(a.dateTime!).getTime()));
+
+
         } catch (err: any) {
             setError(err.message || 'Failed to fetch driver details.');
             console.error(err);
@@ -104,7 +139,7 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
     }, [driver]);
 
     useEffect(() => {
-        fetchDriver();
+        fetchDriverAndTrips();
     }, [driverId]);
 
     const handleUpdateDriver = async (data: DriverFormData) => {
@@ -129,7 +164,7 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
                 description: 'Driver details updated successfully.',
             });
             setIsEditDialogOpen(false);
-            await fetchDriver(); // Refetch data to show updates
+            await fetchDriverAndTrips(); // Refetch data to show updates
         } catch (err: any) {
             console.error(err);
             toast({
@@ -172,7 +207,7 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
             });
             setIsBlockDialogOpen(false);
             setBlockDuration(null);
-            await fetchDriver();
+            await fetchDriverAndTrips();
         } catch (err: any) {
             console.error('Error blocking driver: ', err);
             toast({
@@ -196,7 +231,7 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
                 title: 'Driver Unblocked',
                 description: `${driver?.fullName} has been reactivated.`,
             });
-            await fetchDriver();
+            await fetchDriverAndTrips();
         } catch (err: any) {
              console.error('Error unblocking driver: ', err);
             toast({
@@ -232,6 +267,14 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
                                 <div className="h-5 w-40 bg-muted rounded"></div>
                             </div>
                         ))}
+                    </CardContent>
+                </Card>
+                 <Card className="mt-8 animate-pulse">
+                    <CardHeader>
+                        <div className="h-8 w-48 bg-muted rounded"></div>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="h-40 w-full bg-muted rounded"></div>
                     </CardContent>
                 </Card>
             </div>
@@ -283,12 +326,12 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
         <div className="bg-muted/40 min-h-screen">
             <div className="container mx-auto p-4 md:p-8">
                 <Button asChild variant="ghost" className="mb-6">
-                    <Link href="/">
-                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+                    <Link href="/driver-details">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Drivers List
                     </Link>
                 </Button>
 
-                <Card className="overflow-hidden shadow-xl">
+                <Card className="overflow-hidden shadow-xl mb-8">
                     <CardHeader className="bg-background border-b p-6">
                         <div className="flex flex-col md:flex-row items-start gap-6">
                             <Avatar className="h-32 w-32 border-4 border-primary shadow-md">
@@ -399,6 +442,55 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
 
                     </CardContent>
                 </Card>
+
+                <Card className="overflow-hidden shadow-xl">
+                    <CardHeader>
+                        <CardTitle>Trip History</CardTitle>
+                        <CardDescription>A list of all trips created by this driver.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {trips.length > 0 ? (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Ref #</TableHead>
+                                        <TableHead>Route</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Price/Seat</TableHead>
+                                        <TableHead>Status</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {trips.map((trip) => (
+                                        <TableRow key={trip.id}>
+                                            <TableCell>
+                                                <Link href={`/?tripRef=${trip.tripReferenceNumber}`} className="text-primary hover:underline">
+                                                    {trip.tripReferenceNumber}
+                                                </Link>
+                                            </TableCell>
+                                            <TableCell>{trip.startPoint} to {trip.destination}</TableCell>
+                                            <TableCell>{trip.dateTime ? new Date(trip.dateTime).toLocaleString() : 'N/A'}</TableCell>
+                                            <TableCell>{trip.pricePerPassenger ? `${trip.pricePerPassenger.toFixed(2)} JOD` : 'N/A'}</TableCell>
+                                            <TableCell>
+                                                <span className={`px-2 py-1 text-xs font-semibold rounded-full capitalize ${
+                                                    trip.status === 'completed' ? 'bg-green-100 text-green-800' :
+                                                    trip.status === 'cancelled' || trip.status === 'system-cancelled' ? 'bg-red-100 text-red-800' :
+                                                    trip.status === 'upcoming' ? 'bg-blue-100 text-blue-800' :
+                                                    'bg-gray-100 text-gray-800'
+                                                }`}>
+                                                    {trip.status}
+                                                </span>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        ) : (
+                             <p className="text-center text-muted-foreground py-8">No recorded trips for this driver.</p>
+                        )}
+                    </CardContent>
+                </Card>
+
             </div>
              {blockDuration && (
                 <BlockDriverDialog
@@ -411,11 +503,5 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
         </div>
     );
 }
-
-    
-
-    
-
-    
 
     

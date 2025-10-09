@@ -2,7 +2,8 @@
 
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from 'next/navigation';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, User, Phone, Car, Calendar, Clock, MapPin, Hash, Sofa, XCircle, CheckCircle, Ban, ArrowRight, BookOpen } from "lucide-react";
@@ -156,7 +157,7 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                                 if (tx.tripId === trip.id) {
                                     if (tx.type === 'trip_fee') {
                                         originalCommission = Math.abs(tx.amount);
-                                    } else if (tx.type === 'charge' && tx.description?.includes('Commission refund')) {
+                                    } else if (tx.type === 'charge' && tx.description?.includes('refund')) {
                                         alreadyRefunded += tx.amount;
                                     }
                                 }
@@ -494,14 +495,25 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
 )};
 
 export default function Home() {
+    const searchParams = useSearchParams();
+    const tripRefParam = searchParams.get('tripRef');
     const [searchTerm, setSearchTerm] = useState('');
     const [loading, setLoading] = useState(false);
     const [tripResults, setTripResults] = useState<Trip[] | null>(null);
     const [notFound, setNotFound] = useState(false);
     const { toast } = useToast();
+    
+    useEffect(() => {
+        if (tripRefParam) {
+            setSearchTerm(tripRefParam);
+            handleSearch(tripRefParam);
+        }
+    }, [tripRefParam]);
 
-    const handleSearch = async () => {
-        if (!searchTerm.trim()) {
+
+    const handleSearch = async (term?: string | null) => {
+        const currentSearchTerm = term || searchTerm;
+        if (!currentSearchTerm.trim()) {
             toast({
                 variant: 'destructive',
                 title: 'Error',
@@ -536,7 +548,7 @@ export default function Home() {
                 let tripMatched = false;
                 
                 // Search by trip reference number
-                if (trip.tripReferenceNumber?.toString() === searchTerm) {
+                if (trip.tripReferenceNumber?.toString() === currentSearchTerm) {
                     tripMatched = true;
                 }
 
@@ -544,7 +556,7 @@ export default function Home() {
                 if (!tripMatched && trip.offeredSeatsConfig) {
                     for (const seat in trip.offeredSeatsConfig) {
                         const passenger = trip.offeredSeatsConfig[seat];
-                        if (typeof passenger === 'object' && passenger.phone === searchTerm) {
+                        if (typeof passenger === 'object' && passenger.phone === currentSearchTerm) {
                             tripMatched = true;
                             break;
                         }
@@ -614,7 +626,7 @@ export default function Home() {
               className="w-full pl-16 pr-32 py-5 rounded-full text-lg shadow-sm focus:shadow-md transition-shadow border-2 border-transparent focus:border-primary h-auto"
               aria-label="Search"
             />
-            <Button onClick={handleSearch} disabled={loading} className="absolute right-2 top-1/2 -translate-y-1/2 h-auto px-8 py-3 rounded-full text-base font-medium shadow-sm hover:shadow-md transition-shadow">
+            <Button onClick={() => handleSearch()} disabled={loading} className="absolute right-2 top-1/2 -translate-y-1/2 h-auto px-8 py-3 rounded-full text-base font-medium shadow-sm hover:shadow-md transition-shadow">
               {loading ? "Searching..." : "Search"}
             </Button>
           </div>
@@ -634,10 +646,13 @@ export default function Home() {
                 <p className="text-center text-muted-foreground py-8">No trip found matching your search term.</p>
             )}
             {tripResults && tripResults.map(trip => (
-                <TripResultCard key={trip.id} trip={trip} onActionComplete={handleSearch} />
+                <TripResultCard key={trip.id} trip={trip} onActionComplete={() => handleSearch(searchTerm)} />
             ))}
         </div>
       </main>
     </div>
   );
 }
+
+
+    
