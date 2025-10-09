@@ -470,7 +470,7 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
                                             </TableCell>
                                             <TableCell>{trip.startPoint} to {trip.destination}</TableCell>
                                             <TableCell>{trip.dateTime ? new Date(trip.dateTime).toLocaleString() : 'N/A'}</TableCell>
-                                            <TableCell>{trip.pricePerPassenger ? `${trip.pricePerPassenger.toFixed(2)} JOD` : 'N/A'}</TableCell>
+                                            <TableCell>{trip.pricePerPassenger ? `${trip.pricePerPassenger.toFixed(2)} JOD` : 'NA'}</TableCell>
                                             <TableCell>
                                                 <span className={`px-2 py-1 text-xs font-semibold rounded-full capitalize ${
                                                     trip.status === 'completed' ? 'bg-green-100 text-green-800' :
@@ -503,5 +503,3 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
         </div>
     );
 }
-
-    
