@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { walletDb } from '@/lib/firebase-wallets';
@@ -56,6 +56,7 @@ type Trip = {
   dateTime?: string;
   pricePerPassenger?: number;
   status?: string;
+  createdAt?: number;
 };
 
 const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: string, value: string | number | undefined | null }) => (
@@ -120,7 +121,7 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
                     driverTrips.push({ id: tripId, ...allTrips[tripId] });
                 }
             }
-            setTrips(driverTrips.sort((a,b) => new Date(b.dateTime!).getTime() - new Date(a.dateTime!).getTime()));
+            setTrips(driverTrips.sort((a,b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)));
 
 
         } catch (err: any) {
@@ -455,7 +456,7 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
                                     <TableRow>
                                         <TableHead>Ref #</TableHead>
                                         <TableHead>Route</TableHead>
-                                        <TableHead>Date</TableHead>
+                                        <TableHead>Date Created</TableHead>
                                         <TableHead>Price/Seat</TableHead>
                                         <TableHead>Status</TableHead>
                                     </TableRow>
@@ -469,7 +470,7 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
                                                 </Link>
                                             </TableCell>
                                             <TableCell>{trip.startPoint} to {trip.destination}</TableCell>
-                                            <TableCell>{trip.dateTime ? new Date(trip.dateTime).toLocaleString() : 'N/A'}</TableCell>
+                                            <TableCell>{trip.createdAt ? new Date(trip.createdAt).toLocaleString() : 'N/A'}</TableCell>
                                             <TableCell>{trip.pricePerPassenger ? `${trip.pricePerPassenger.toFixed(2)} JOD` : 'NA'}</TableCell>
                                             <TableCell>
                                                 <span className={`px-2 py-1 text-xs font-semibold rounded-full capitalize ${
@@ -503,3 +504,4 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
         </div>
     );
 }
+
