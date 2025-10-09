@@ -79,7 +79,7 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
     const [blockDuration, setBlockDuration] = useState<'1d' | '3d' | '1w' | '1m' | 'permanent' | null>(null);
     const router = useRouter();
     const { toast } = useToast();
-    const driverId = params.driverId as string;
+    const { driverId } = use(params);
 
     const fetchDriverAndTrips = async () => {
         if (!driverId) return;
