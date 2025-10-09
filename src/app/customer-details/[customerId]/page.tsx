@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { customerDb } from '@/lib/firebase-customers';
@@ -56,7 +56,7 @@ export default function CustomerDetailPage({ params }: { params: { customerId: s
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const router = useRouter();
     const { toast } = useToast();
-    const customerId = params.customerId as string;
+    const { customerId } = use(params);
 
     const fetchCustomerDetails = async () => {
         if (!customerId) return;
