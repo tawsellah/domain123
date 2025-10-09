@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState } from "react";
@@ -89,6 +90,7 @@ const DetailItem = ({ icon, label, value, href }: { icon: React.ReactNode, label
 const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComplete: () => void; }) => {
     const { toast } = useToast();
     const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
+    const [suggestedTrips, setSuggestedTrips] = useState<Trip[]>([]);
     const [isCancelTripDialogOpen, setIsCancelTripDialogOpen] = useState(false);
     const [isCancelBookingDialogOpen, setIsCancelBookingDialogOpen] = useState(false);
     const [selectedPassenger, setSelectedPassenger] = useState<{ seat: string, passenger: Passenger } | null>(null);
@@ -273,9 +275,43 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
         }
     };
     
-    const handleOpenAssignDialog = (pax: { seat: string } & Passenger) => {
+    const handleOpenAssignDialog = async (pax: { seat: string } & Passenger) => {
         setSelectedPassenger({ seat: pax.seat, passenger: pax });
-        setIsAssignDialogOpen(true);
+        
+        try {
+            const currentTripsSnap = await get(ref(tripsDb, 'currentTrips'));
+            if (!currentTripsSnap.exists()) {
+                setSuggestedTrips([]);
+                setIsAssignDialogOpen(true);
+                return;
+            }
+
+            const allCurrentTrips = currentTripsSnap.val();
+            const originalTripDate = new Date(trip.dateTime).toDateString();
+
+            const matchingTrips = Object.entries(allCurrentTrips)
+                .map(([id, t]: [string, any]) => ({ id, ...t }))
+                .filter((t: Trip) => {
+                    const hasSeats = Object.values(t.offeredSeatsConfig || {}).some(s => s === true);
+                    const isSameDay = new Date(t.dateTime).toDateString() === originalTripDate;
+                    
+                    return t.id !== trip.id &&
+                           t.status === 'upcoming' &&
+                           t.startPoint === trip.startPoint &&
+                           t.destination === trip.destination &&
+                           isSameDay &&
+                           hasSeats;
+                });
+                
+            setSuggestedTrips(matchingTrips);
+
+        } catch (error) {
+            console.error("Failed to fetch suggested trips:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch suggested trips.' });
+            setSuggestedTrips([]);
+        } finally {
+            setIsAssignDialogOpen(true);
+        }
     };
 
      const handleOpenCancelBookingDialog = (pax: { seat: string } & Passenger) => {
@@ -438,6 +474,7 @@ const TripResultCard = ({ trip, onActionComplete }: { trip: Trip; onActionComple
                 onClose={() => setIsAssignDialogOpen(false)}
                 onSubmit={handleAssignTrip}
                 passengerName={selectedPassenger.passenger.fullName}
+                suggestedTrips={suggestedTrips}
             />
         )}
          {selectedPassenger && (

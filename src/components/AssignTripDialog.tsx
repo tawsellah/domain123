@@ -1,30 +1,43 @@
 
+
 'use client';
 
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Textarea } from './ui/textarea';
+import { RadioGroup, RadioGroupItem } from './ui/radio-group';
+import { ScrollArea } from './ui/scroll-area';
+import { Card, CardContent } from './ui/card';
+import { Clock, Sofa, Hash } from 'lucide-react';
 
 const assignTripSchema = z.object({
-  newTripRefNumber: z.string().min(1, 'A trip reference number is required.'),
+  newTripRefNumber: z.string().min(1, 'A trip selection is required.'),
   note: z.string().min(1, 'A note or reason is required for the transfer.'),
 });
 
 export type AssignTripFormData = z.infer<typeof assignTripSchema>;
+
+// Basic Trip type for suggestions
+type SuggestedTrip = {
+    id: string;
+    tripReferenceNumber: number;
+    dateTime: string;
+    offeredSeatsConfig: { [key: string]: boolean | object };
+};
 
 interface AssignTripDialogProps {
     isOpen: boolean;
     onClose: () => void;
     onSubmit: (data: AssignTripFormData) => void;
     passengerName: string;
+    suggestedTrips: SuggestedTrip[];
 }
 
-export function AssignTripDialog({ isOpen, onClose, onSubmit, passengerName }: AssignTripDialogProps) {
+export function AssignTripDialog({ isOpen, onClose, onSubmit, passengerName, suggestedTrips }: AssignTripDialogProps) {
   const form = useForm<AssignTripFormData>({
     resolver: zodResolver(assignTripSchema),
     defaultValues: {
@@ -42,11 +55,11 @@ export function AssignTripDialog({ isOpen, onClose, onSubmit, passengerName }: A
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md md:max-w-lg">
             <DialogHeader>
             <DialogTitle>Assign Passenger to Another Trip</DialogTitle>
             <DialogDescription>
-                Enter the reference number of the new trip for {passengerName}.
+                Select a new trip for {passengerName} from the suggestions below.
             </DialogDescription>
             </DialogHeader>
             <Form {...form}>
@@ -56,9 +69,48 @@ export function AssignTripDialog({ isOpen, onClose, onSubmit, passengerName }: A
                 name="newTripRefNumber"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>New Trip Reference Number</FormLabel>
+                    <FormLabel>Suggested Trips</FormLabel>
                     <FormControl>
-                        <Input {...field} placeholder="e.g., 1023" />
+                      <RadioGroup
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                        className="space-y-2"
+                      >
+                        <ScrollArea className="h-64 pr-4">
+                            {suggestedTrips.length > 0 ? (
+                                suggestedTrips.map(trip => {
+                                const availableSeats = Object.values(trip.offeredSeatsConfig).filter(s => s === true).length;
+                                return (
+                                <FormItem key={trip.id} className="w-full">
+                                    <FormControl>
+                                    <RadioGroupItem value={trip.tripReferenceNumber.toString()} className="sr-only" />
+                                    </FormControl>
+                                    <FormLabel className="w-full font-normal">
+                                        <Card className={`w-full cursor-pointer hover:border-primary ${field.value === trip.tripReferenceNumber.toString() ? 'border-primary' : ''}`}>
+                                            <CardContent className="p-3 flex justify-between items-center text-sm">
+                                                 <div className="flex items-center gap-2">
+                                                    <Hash className="w-4 h-4 text-muted-foreground" />
+                                                    <span>Ref #{trip.tripReferenceNumber}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <Clock className="w-4 h-4 text-muted-foreground" />
+                                                    <span>{new Date(trip.dateTime).toLocaleTimeString()}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <Sofa className="w-4 h-4 text-muted-foreground" />
+                                                    <span>{availableSeats} seats</span>
+                                                </div>
+                                            </CardContent>
+                                        </Card>
+                                    </FormLabel>
+                                </FormItem>
+                                );
+                            })
+                            ) : (
+                                <p className="text-center text-muted-foreground py-8">No suitable trips found for the same day and route.</p>
+                            )}
+                        </ScrollArea>
+                      </RadioGroup>
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -78,7 +130,7 @@ export function AssignTripDialog({ isOpen, onClose, onSubmit, passengerName }: A
                 )}
                 />
                 <div className="flex justify-end pt-4">
-                <Button type="submit" disabled={formState.isSubmitting}>
+                <Button type="submit" disabled={formState.isSubmitting || suggestedTrips.length === 0}>
                     {formState.isSubmitting ? 'Assigning...' : 'Confirm Assignment'}
                 </Button>
                 </div>
