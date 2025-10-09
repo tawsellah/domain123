@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { walletDb } from '@/lib/firebase-wallets';
 import { ref, get, update, serverTimestamp } from 'firebase/database';
@@ -56,14 +56,13 @@ const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: stri
     </div>
 );
 
-export default function DriverDetailPage() {
+export default function DriverDetailPage({ params }: { params: { driverId: string } }) {
     const [driver, setDriver] = useState<Driver | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isBlockDialogOpen, setIsBlockDialogOpen] = useState(false);
     const [blockDuration, setBlockDuration] = useState<'1d' | '3d' | '1w' | '1m' | 'permanent' | null>(null);
-    const params = useParams();
     const router = useRouter();
     const { toast } = useToast();
     const driverId = params.driverId as string;
@@ -412,6 +411,8 @@ export default function DriverDetailPage() {
         </div>
     );
 }
+
+    
 
     
 

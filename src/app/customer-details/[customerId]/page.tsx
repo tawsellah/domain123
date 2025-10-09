@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { customerDb } from '@/lib/firebase-customers';
 import { ref, get, update } from 'firebase/database';
@@ -47,13 +47,12 @@ const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: stri
     </div>
 );
 
-export default function CustomerDetailPage() {
+export default function CustomerDetailPage({ params }: { params: { customerId: string } }) {
     const [customer, setCustomer] = useState<Customer | null>(null);
     const [trips, setTrips] = useState<Trip[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-    const params = useParams();
     const router = useRouter();
     const { toast } = useToast();
     const customerId = params.customerId as string;
@@ -271,5 +270,7 @@ export default function CustomerDetailPage() {
         </div>
     );
 }
+
+    
 
     
