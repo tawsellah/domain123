@@ -280,3 +280,5 @@ export default function CustomerDetailPage({ params }: { params: { customerId: s
         </div>
     );
 }
+
+    
