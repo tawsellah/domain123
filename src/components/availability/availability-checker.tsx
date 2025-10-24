@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { DomainInfo, DomainAvailability } from '@/types/availability';
 import { Input } from '@/components/ui/input';
@@ -14,8 +14,25 @@ const AvailabilityChecker = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleCheckAvailability = async () => {
-    if (!domain) {
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      if (domain) {
+        handleCheckAvailability(domain);
+      } else {
+        // Clear results if input is empty
+        setDomainInfo(null);
+        setError(null);
+      }
+    }, 500); // 500ms debounce delay
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [domain]);
+
+
+  const handleCheckAvailability = async (currentDomain: string) => {
+    if (!currentDomain) {
       setError('Please enter a domain name.');
       return;
     }
@@ -25,7 +42,7 @@ const AvailabilityChecker = () => {
     setDomainInfo(null);
 
     try {
-      const response = await axios.get<{ domainInfo: DomainInfo }>(`/api/availability?domain=${domain}`);
+      const response = await axios.get<{ domainInfo: DomainInfo }>(`/api/availability?domain=${currentDomain}`);
       setDomainInfo(response.data.domainInfo);
     } catch (err: any) {
       setError(err.response?.data?.error || 'An unexpected error occurred.');
@@ -51,21 +68,19 @@ const AvailabilityChecker = () => {
     <Card>
         <CardHeader>
             <CardTitle>Domain Checker</CardTitle>
-            <CardDescription>Enter a domain to check its availability.</CardDescription>
+            <CardDescription>Enter a domain to check its availability automatically.</CardDescription>
         </CardHeader>
         <CardContent>
-            <div className="flex w-full max-w-lg items-center space-x-2">
+            <div className="flex w-full max-w-lg items-center space-x-2 relative">
                 <Input
                     type="text"
                     placeholder="example.com"
                     value={domain}
                     onChange={(e) => setDomain(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleCheckAvailability()}
                     disabled={loading}
+                    className="pr-10"
                 />
-                <Button onClick={handleCheckAvailability} disabled={loading}>
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Check'}
-                </Button>
+                {loading && <Loader2 className="absolute right-3 h-5 w-5 animate-spin text-muted-foreground" />}
             </div>
 
             {error && <p className="mt-4 text-red-500">{error}</p>}
