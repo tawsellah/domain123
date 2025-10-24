@@ -10,14 +10,11 @@ import { usePathname } from 'next/navigation';
 import { cn } from "@/lib/utils";
 
 const navLinks = [
-    { href: "/driver-details", label: "Drivers" },
-    { href: "/customer-details", label: "Customers" },
-    { href: "/statistics", label: "Statistics" },
-    { href: "/wallets", label: "Wallets" },
-    { href: "/support", label: "Support" },
-    { href: "/pricing", label: "Pricing" },
-    { href: "/management", label: "Management" },
-    { href: "/alerts", label: "Alerts" },
+    { href: "/availability", label: "Availability" },
+    { href: "/keywords", label: "Keywords" },
+    { href: "/trademarks", label: "Trademarks" },
+    { href: "/backlinks", label: "Backlinks" },
+    { href: "/valuation-generator", label: "Valuation Generator" },
 ]
   
 export default function Header() {
