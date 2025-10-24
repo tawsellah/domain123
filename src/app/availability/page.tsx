@@ -1,6 +1,16 @@
+
+'use client';
+
 import AvailabilityChecker from '@/components/availability/availability-checker';
+import { useState, useEffect } from 'react';
 
 export default function AvailabilityPage() {
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
   return (
     <section className="container mx-auto p-4 md:p-8">
       <div className="flex flex-col items-start gap-2">
@@ -12,7 +22,7 @@ export default function AvailabilityPage() {
         </p>
       </div>
       <div className="mt-8">
-        <AvailabilityChecker />
+        {isClient && <AvailabilityChecker />}
       </div>
     </section>
   );
