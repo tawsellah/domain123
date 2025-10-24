@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -13,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { ScrollArea } from './ui/scroll-area';
 import { Card, CardContent } from './ui/card';
 import { Clock, Sofa, Hash } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 const assignTripSchema = z.object({
   newTripRefNumber: z.string().min(1, 'A trip selection is required.'),
@@ -46,11 +46,16 @@ export function AssignTripDialog({ isOpen, onClose, onSubmit, passengerName, sug
     },
   });
 
+  const { toast } = useToast();
   const { formState, handleSubmit } = form;
 
   const handleFormSubmit = (values: AssignTripFormData) => {
-    onSubmit(values);
-    form.reset();
+    toast({
+      title: "Action Disabled (Demo)",
+      description: "This functionality is disabled in the UI-only version.",
+    });
+    // onSubmit(values);
+    // form.reset();
   };
 
   return (

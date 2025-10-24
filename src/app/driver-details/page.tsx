@@ -3,15 +3,13 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { db } from '@/lib/firebase';
-import { walletDb } from '@/lib/firebase-wallets';
-import { ref, get, update } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Search, Clock, ShieldAlert, ArrowLeft } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 
 type Driver = {
   id: string;
@@ -29,6 +27,14 @@ type Driver = {
   idPhotoUrl?: string;
   status?: 'active' | 'pending' | 'inactive';
 };
+
+const MOCK_DRIVERS: Driver[] = [
+    { id: '1', fullName: 'John Doe', phone: '555-0101', email: 'john@example.com', status: 'active', rating: 4.8, walletBalance: 120.50, idPhotoUrl: 'https://picsum.photos/seed/driver1/200/200', tripsCount: 25, vehicleType: 'Sedan', vehicleColor: 'Blue', vehiclePlateNumber: 'ABC-123', licenseNumber: 'D123', licenseExpiry: '2025-12-31' },
+    { id: '2', fullName: 'Jane Smith', phone: '555-0102', email: 'jane@example.com', status: 'pending', rating: 0, walletBalance: 0, idPhotoUrl: 'https://picsum.photos/seed/driver2/200/200', tripsCount: 0, vehicleType: 'SUV', vehicleColor: 'Red', vehiclePlateNumber: 'XYZ-789', licenseNumber: 'D456', licenseExpiry: '2026-06-30' },
+    { id: '3', fullName: 'Sam Wilson', phone: '555-0103', email: 'sam@example.com', status: 'inactive', rating: 3.2, walletBalance: -15.00, idPhotoUrl: 'https://picsum.photos/seed/driver3/200/200', tripsCount: 150, vehicleType: 'Hatchback', vehicleColor: 'Silver', vehiclePlateNumber: 'QWE-456', licenseNumber: 'D789', licenseExpiry: '2024-08-15' },
+    { id: '4', fullName: 'Alice Johnson', phone: '555-0104', email: 'alice@example.com', status: 'active', rating: 4.9, walletBalance: 300, idPhotoUrl: 'https://picsum.photos/seed/driver4/200/200', tripsCount: 300, vehicleType: 'Minivan', vehicleColor: 'White', vehiclePlateNumber: 'RTY-101', licenseNumber: 'D101', licenseExpiry: '2027-02-28' },
+];
+
 
 type DriverCardProps = {
   driver: Driver;
@@ -126,42 +132,15 @@ export default function DriverDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const { toast } = useToast();
 
   const fetchDrivers = async () => {
     setLoading(true);
-    try {
-      const usersRef = ref(db, 'users');
-      const walletsRef = ref(walletDb, 'wallets');
-
-      const [usersSnapshot, walletsSnapshot] = await Promise.all([get(usersRef), get(walletsRef)]);
-      
-      let driversList: Driver[] = [];
-      if (usersSnapshot.exists()) {
-        const usersData = usersSnapshot.val();
-        driversList = Object.keys(usersData).map(key => ({
-          id: key,
-          ...usersData[key]
-        }));
-      }
-
-      const walletsData = walletsSnapshot.exists() ? walletsSnapshot.val() : {};
-
-      const mergedDrivers = driversList.map(driver => {
-        const wallet = walletsData[driver.id];
-        return {
-          ...driver,
-          walletBalance: wallet ? wallet.walletBalance : 0,
-        };
-      });
-
-      setAllDrivers(mergedDrivers);
-
-    } catch (err: any) {
-      console.error("Error fetching drivers: ", err);
-      setError(err.message || "An unknown error occurred.");
-    } finally {
-      setLoading(false);
-    }
+    // Mock data fetching
+    setTimeout(() => {
+        setAllDrivers(MOCK_DRIVERS);
+        setLoading(false);
+    }, 1000);
   };
 
 
@@ -170,19 +149,15 @@ export default function DriverDetails() {
   }, []);
   
   const handleApproveDriver = async (driverId: string) => {
-    try {
-      const driverRef = ref(db, `users/${driverId}`);
-      await update(driverRef, { status: 'active' });
-      
-      setAllDrivers(prevDrivers => 
-        prevDrivers.map(driver => 
-          driver.id === driverId ? { ...driver, status: 'active' } : driver
-        )
-      );
-    } catch (error) {
-      console.error("Error approving driver: ", error);
-      setError("Failed to approve driver. Please try again.");
-    }
+    toast({
+        title: 'Driver Approved (Demo)',
+        description: `Driver ${driverId} would be approved here.`,
+    });
+    setAllDrivers(prevDrivers => 
+      prevDrivers.map(driver => 
+        driver.id === driverId ? { ...driver, status: 'active' } : driver
+      ).filter(d => d.status !== 'pending')
+    );
   };
 
   const filteredDrivers = allDrivers.filter(driver => 
@@ -294,5 +269,3 @@ export default function DriverDetails() {
     </div>
   );
 }
-
-    

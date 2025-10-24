@@ -3,10 +3,6 @@
 
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { db } from '@/lib/firebase';
-import { walletDb } from '@/lib/firebase-wallets';
-import { tripsDb } from '@/lib/firebase-trips';
-import { ref, get, update, serverTimestamp } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { User, Phone, Mail, Car, Star, Wallet, Hash, ShieldCheck, Calendar, ArrowLeft, BadgeCheck, Clock, ShieldAlert, Pencil, ShieldX } from 'lucide-react';
@@ -59,6 +55,39 @@ type Trip = {
   createdAt?: number;
 };
 
+const MOCK_DRIVER: Driver = {
+    id: 'driver123',
+    fullName: 'John Doe',
+    phone: '+1 (555) 123-4567',
+    email: 'john.doe@example.com',
+    vehicleType: 'Sedan',
+    vehicleColor: 'Black',
+    vehiclePlateNumber: 'JD-1234',
+    licenseNumber: 'L12345678',
+    licenseExpiry: '2025-12-31',
+    tripsCount: 150,
+    rating: 4.8,
+    walletBalance: 75.50,
+    idPhotoUrl: 'https://picsum.photos/seed/driverid/400/400',
+    status: 'active',
+    createdAt: new Date('2023-01-15').getTime(),
+    idNumber: '9988776655',
+    secondaryPhone: '+1 (555) 987-6543',
+    vehicleYear: '2022',
+    paymentMethods: {
+        cash: true,
+        click: true,
+        clickCode: 'JD123',
+    },
+};
+
+const MOCK_TRIPS: Trip[] = [
+    { id: 'trip1', tripReferenceNumber: 1001, startPoint: 'Amman', destination: 'Irbid', createdAt: new Date().getTime() - 86400000, pricePerPassenger: 5, status: 'completed' },
+    { id: 'trip2', tripReferenceNumber: 1002, startPoint: 'Amman', destination: 'Zarqa', createdAt: new Date().getTime() - 172800000, pricePerPassenger: 3, status: 'completed' },
+    { id: 'trip3', tripReferenceNumber: 1003, startPoint: 'Irbid', destination: 'Amman', createdAt: new Date().getTime() - 259200000, pricePerPassenger: 5, status: 'cancelled' },
+];
+
+
 const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: string, value: string | number | undefined | null }) => (
     <div className="flex items-start gap-4">
         <div className="text-muted-foreground mt-1">{icon}</div>
@@ -70,6 +99,7 @@ const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: stri
 );
 
 export default function DriverDetailPage({ params }: { params: { driverId: string } }) {
+    const driverIdParam = use(params);
     const [driver, setDriver] = useState<Driver | null>(null);
     const [trips, setTrips] = useState<Trip[]>([]);
     const [loading, setLoading] = useState(true);
@@ -77,67 +107,19 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isBlockDialogOpen, setIsBlockDialogOpen] = useState(false);
     const [blockDuration, setBlockDuration] = useState<'1d' | '3d' | '1w' | '1m' | 'permanent' | null>(null);
-    const router = useRouter();
     const { toast } = useToast();
-    const { driverId } = use(params);
+    const driverId = driverIdParam.driverId as string;
 
     const fetchDriverAndTrips = async () => {
         if (!driverId) return;
         setLoading(true);
-        try {
-            const driverRef = ref(db, `users/${driverId}`);
-            const walletRef = ref(walletDb, `wallets/${driverId}`);
-            const currentTripsRef = ref(tripsDb, 'currentTrips');
-            const finishedTripsRef = ref(tripsDb, 'finishedTrips');
-
-            const [driverSnapshot, walletSnapshot, currentTripsSnap, finishedTripsSnap] = await Promise.all([
-                get(driverRef), 
-                get(walletRef),
-                get(currentTripsRef),
-                get(finishedTripsRef)
-            ]);
-            
-            if (driverSnapshot.exists()) {
-                const driverData = driverSnapshot.val();
-                const walletData = walletSnapshot.exists() ? walletSnapshot.val() : { walletBalance: 0 };
-                
-                setDriver({ 
-                    id: driverSnapshot.key, 
-                    ...driverData,
-                    walletBalance: walletData.walletBalance
-                });
-            } else {
-                setError('Driver not found.');
-            }
-
-            const allTrips = { 
-                ...(currentTripsSnap.exists() ? currentTripsSnap.val() : {}),
-                ...(finishedTripsSnap.exists() ? finishedTripsSnap.val() : {})
-            };
-            
-            const driverTrips: Trip[] = [];
-            for (const tripId in allTrips) {
-                if (allTrips[tripId].driverId === driverId) {
-                    driverTrips.push({ id: tripId, ...allTrips[tripId] });
-                }
-            }
-            setTrips(driverTrips.sort((a,b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)));
-
-
-        } catch (err: any) {
-            setError(err.message || 'Failed to fetch driver details.');
-            console.error(err);
-        } finally {
+        // Mock data fetching
+        setTimeout(() => {
+            setDriver(MOCK_DRIVER);
+            setTrips(MOCK_TRIPS);
             setLoading(false);
-        }
+        }, 1000);
     };
-
-    useEffect(() => {
-        // Auto-unblock logic
-        if (driver?.status === 'inactive' && driver.blockExpiresAt && driver.blockExpiresAt < Date.now()) {
-            handleUnblockDriver();
-        }
-    }, [driver]);
 
     useEffect(() => {
         fetchDriverAndTrips();
@@ -145,35 +127,11 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
 
     const handleUpdateDriver = async (data: DriverFormData) => {
         if (!driverId) return;
-        try {
-            const { walletBalance, ...driverData } = data;
-
-            const driverRef = ref(db, `users/${driverId}`);
-            const walletRef = ref(walletDb, `wallets/${driverId}`);
-
-            const updatePromises = [];
-            updatePromises.push(update(driverRef, driverData));
-            
-            if(walletBalance !== undefined) {
-                updatePromises.push(update(walletRef, { walletBalance }));
-            }
-
-            await Promise.all(updatePromises);
-            
-            toast({
-                title: 'Success',
-                description: 'Driver details updated successfully.',
-            });
-            setIsEditDialogOpen(false);
-            await fetchDriverAndTrips(); // Refetch data to show updates
-        } catch (err: any) {
-            console.error(err);
-            toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: err.message || 'Failed to update driver details.',
-            });
-        }
+        toast({
+            title: 'Success (Demo)',
+            description: 'Driver details would be updated here.',
+        });
+        setIsEditDialogOpen(false);
     };
 
     const handleOpenBlockDialog = (duration: '1d' | '3d' | '1w' | '1m' | 'permanent') => {
@@ -183,64 +141,20 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
 
     const handleBlockDriver = async ({ reason }: { reason: string }) => {
         if (!driverId || !blockDuration) return;
-
-        let blockExpiresAt: number | null = null;
-        const now = new Date();
-
-        switch(blockDuration) {
-            case '1d': blockExpiresAt = now.setDate(now.getDate() + 1); break;
-            case '3d': blockExpiresAt = now.setDate(now.getDate() + 3); break;
-            case '1w': blockExpiresAt = now.setDate(now.getDate() + 7); break;
-            case '1m': blockExpiresAt = now.setMonth(now.getMonth() + 1); break;
-            case 'permanent': blockExpiresAt = new Date().setFullYear(9999); break; // A far future date
-        }
-
-        try {
-            const driverRef = ref(db, `users/${driverId}`);
-            await update(driverRef, {
-                status: 'inactive',
-                blockReason: reason,
-                blockExpiresAt: blockExpiresAt,
-            });
-            toast({
-                title: 'Driver Blocked',
-                description: `${driver?.fullName} has been blocked.`,
-            });
-            setIsBlockDialogOpen(false);
-            setBlockDuration(null);
-            await fetchDriverAndTrips();
-        } catch (err: any) {
-            console.error('Error blocking driver: ', err);
-            toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: 'Failed to block driver.',
-            })
-        }
+        toast({
+            title: 'Driver Blocked (Demo)',
+            description: `${driver?.fullName} has been blocked.`,
+        });
+        setIsBlockDialogOpen(false);
+        setBlockDuration(null);
     };
     
     const handleUnblockDriver = async () => {
         if (!driverId) return;
-        try {
-            const driverRef = ref(db, `users/${driverId}`);
-            await update(driverRef, {
-                status: 'active',
-                blockReason: null,
-                blockExpiresAt: null,
-            });
-            toast({
-                title: 'Driver Unblocked',
-                description: `${driver?.fullName} has been reactivated.`,
-            });
-            await fetchDriverAndTrips();
-        } catch (err: any) {
-             console.error('Error unblocking driver: ', err);
-            toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: 'Failed to unblock driver.',
-            })
-        }
+        toast({
+            title: 'Driver Unblocked (Demo)',
+            description: `${driver?.fullName} has been reactivated.`,
+        });
     };
 
 
@@ -504,5 +418,3 @@ export default function DriverDetailPage({ params }: { params: { driverId: strin
         </div>
     );
 }
-
-    

@@ -2,9 +2,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { db } from '@/lib/firebase';
-import { customerDb } from '@/lib/firebase-customers';
-import { ref, get, set } from 'firebase/database';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -21,8 +18,8 @@ type SupportContacts = {
 };
 
 const DEFAULT_CONTACTS: SupportContacts = {
-  driverWhatsApp: '',
-  customerWhatsApp: '',
+  driverWhatsApp: '+962 7...',
+  customerWhatsApp: '+962 7...',
 };
 
 export default function Support() {
@@ -36,31 +33,10 @@ export default function Support() {
   useEffect(() => {
     const fetchContacts = async () => {
       setLoading(true);
-      try {
-        const driverRef = ref(db, 'driverWhatsApp');
-        const customerRef = ref(customerDb, 'customerWhatsApp');
-        
-        const [driverSnapshot, customerSnapshot] = await Promise.all([
-            get(driverRef),
-            get(customerRef)
-        ]);
-
-        const driverWhatsApp = driverSnapshot.exists() ? driverSnapshot.val() : '';
-        const customerWhatsApp = customerSnapshot.exists() ? customerSnapshot.val() : '';
-
-        setContacts({ driverWhatsApp, customerWhatsApp });
-
-      } catch (error) {
-        console.error('Error fetching support contacts:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Failed to fetch support contacts.',
-        });
-        setContacts(DEFAULT_CONTACTS);
-      } finally {
-        setLoading(false);
-      }
+      setTimeout(() => {
+          setContacts(DEFAULT_CONTACTS);
+          setLoading(false);
+      }, 1000);
     };
     fetchContacts();
   }, [toast]);
@@ -68,29 +44,13 @@ export default function Support() {
   const handleSave = async () => {
     if (!contacts) return;
     setSaving(true);
-    try {
-      const driverRef = ref(db, 'driverWhatsApp');
-      const customerRef = ref(customerDb, 'customerWhatsApp');
-      
-      await Promise.all([
-        set(driverRef, contacts.driverWhatsApp),
-        set(customerRef, contacts.customerWhatsApp)
-      ]);
-
-      toast({
-        title: 'Success',
-        description: 'Support contacts saved successfully.',
-      });
-    } catch (error) {
-      console.error('Error saving support contacts:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to save support contacts.',
-      });
-    } finally {
-      setSaving(false);
-    }
+    setTimeout(() => {
+        setSaving(false);
+        toast({
+            title: 'Success (Demo)',
+            description: 'Support contacts would be saved here.',
+        });
+    }, 1000);
   };
 
   const handleInputChange = (field: keyof SupportContacts, value: string) => {
@@ -120,7 +80,6 @@ export default function Support() {
     const encodedMessage = encodeURIComponent(bulkMessage);
 
     numbers.forEach(number => {
-        // Basic validation: remove leading +, spaces, etc.
         const cleanedNumber = number.replace(/[\s+]/g, '');
         const whatsappUrl = `https://wa.me/${cleanedNumber}?text=${encodedMessage}`;
         window.open(whatsappUrl, '_blank');
@@ -233,7 +192,7 @@ export default function Support() {
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="bulk-numbers">WhatsApp Numbers</Label>
-                    <Textarea _id="bulk-numbers"
+                    <Textarea id="bulk-numbers"
                         placeholder="Enter numbers separated by commas, e.g., +9627..., +9627..."
                         rows={3}
                         value={bulkNumbers}
@@ -251,5 +210,3 @@ export default function Support() {
     </div>
   );
 }
-
-    

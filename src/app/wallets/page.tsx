@@ -2,9 +2,6 @@
 'use client';
 
 import { useState } from 'react';
-import { walletDb } from '@/lib/firebase-wallets';
-import { db } from '@/lib/firebase';
-import { ref, get, update, push, serverTimestamp, set } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Wallet, Search, User, Loader2, PlusCircle, MinusCircle, Send, ArrowLeft } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -45,6 +42,26 @@ type Transaction = {
     balanceAfter?: number;
 };
 
+const MOCK_SEARCH_RESULT: SearchResult = {
+    driver: {
+        id: 'driver123',
+        fullName: 'John Doe',
+        phone: '555-0101',
+    },
+    wallet: {
+        walletBalance: 120.50,
+        updatedAt: new Date().getTime(),
+    }
+};
+
+const MOCK_TRANSACTIONS: Transaction[] = [
+    { id: 'tx1', amount: 50, date: new Date().getTime(), description: 'Top-up via code', type: 'charge', balanceAfter: 120.50 },
+    { id: 'tx2', amount: -5.50, date: new Date().getTime() - 86400000, description: 'Commission for trip #1001', type: 'trip_fee', tripId: 'trip1', balanceAfter: 70.50 },
+    { id: 'tx3', amount: 25, date: new Date().getTime() - 172800000, description: 'Trip Earning for trip #1000', type: 'trip_earning', tripId: 'trip1000', balanceAfter: 76.00 },
+    { id: 'tx4', amount: -10, date: new Date().getTime() - 259200000, description: 'Admin deduction', type: 'deduct', balanceAfter: 51.00 },
+];
+
+
 export default function WalletsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
@@ -76,60 +93,14 @@ export default function WalletsPage() {
     setNotFound(false);
     setSearchResult(null);
 
-    try {
-        const driversRef = ref(db, 'users');
-        const driverSnapshot = await get(driversRef);
-
-        if (!driverSnapshot.exists()) {
-            setNotFound(true);
-            setLoading(false);
-            return;
-        }
-
-        const driversData = driverSnapshot.val();
-        let foundDriver: DriverData | null = null;
-        let foundDriverId: string | null = null;
-        
-        // Client-side search
-        for (const driverId in driversData) {
-            if (driversData[driverId].phone === searchTerm) {
-                foundDriverId = driverId;
-                foundDriver = {
-                    id: driverId,
-                    fullName: driversData[driverId].fullName,
-                    phone: driversData[driverId].phone,
-                };
-                break;
-            }
-        }
-        
-        if (!foundDriver || !foundDriverId) {
-             setNotFound(true);
-             setLoading(false);
-             return;
-        }
-
-        const walletRef = ref(walletDb, `wallets/${foundDriverId}`);
-        const walletSnapshot = await get(walletRef);
-
-        if (!walletSnapshot.exists()) {
-             setSearchResult({
-                driver: foundDriver,
-                wallet: { walletBalance: 0 }
-            });
+    setTimeout(() => {
+        if (searchTerm === '555-0101') {
+            setSearchResult(MOCK_SEARCH_RESULT);
         } else {
-            setSearchResult({
-                driver: foundDriver,
-                wallet: walletSnapshot.val() as WalletData
-            });
+            setNotFound(true);
         }
-
-    } catch (err: any) {
-        console.error("Error searching for wallet:", err);
-        setError(err.message || "An unknown error occurred.");
-    } finally {
         setLoading(false);
-    }
+    }, 1000);
   };
   
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -142,27 +113,10 @@ export default function WalletsPage() {
     setLoadingTransactions(true);
     setIsTransactionsOpen(true);
     setTransactions([]);
-    try {
-        const transactionsRef = ref(walletDb, `walletTransactions/${driverId}`);
-        const snapshot = await get(transactionsRef);
-        if (snapshot.exists()) {
-            const data = snapshot.val();
-            const transactionsList: Transaction[] = Object.keys(data).map(key => ({
-                id: key,
-                ...data[key]
-            })).sort((a, b) => b.date - a.date); // Sort by most recent
-            setTransactions(transactionsList);
-        }
-    } catch (err) {
-        console.error("Error fetching transactions", err);
-        toast({
-            variant: "destructive",
-            title: "Error",
-            description: "Failed to fetch transactions."
-        });
-    } finally {
+    setTimeout(() => {
+        setTransactions(MOCK_TRANSACTIONS);
         setLoadingTransactions(false);
-    }
+    }, 1000);
   };
 
   const handleOpenActionDialog = (type: 'Add' | 'Deduct' | 'Transfer') => {
@@ -173,82 +127,11 @@ export default function WalletsPage() {
   const handleWalletAction = async ({ amount, description }: { amount: number, description: string }) => {
     if (!actionType || !searchResult) return;
 
-    const { driver, wallet } = searchResult;
-    const driverId = driver.id;
-    let newBalance = wallet.walletBalance;
-    let transactionType: Transaction['type'];
-
-    if (actionType === 'Add') {
-        newBalance += amount;
-        transactionType = 'charge';
-    } else if (actionType === 'Deduct') {
-        if (amount > wallet.walletBalance) {
-            toast({
-                variant: 'destructive',
-                title: 'Insufficient Balance',
-                description: `Cannot deduct ${amount.toFixed(2)} JOD from a balance of ${wallet.walletBalance.toFixed(2)} JOD.`,
-            });
-            return;
-        }
-        newBalance -= amount;
-        transactionType = 'deduct';
-    } else { // Transfer
-         if (amount > wallet.walletBalance) {
-            toast({
-                variant: 'destructive',
-                title: 'Insufficient Balance',
-                description: `Cannot transfer ${amount.toFixed(2)} JOD from a balance of ${wallet.walletBalance.toFixed(2)} JOD.`,
-            });
-            return;
-        }
-        newBalance -= amount; // For now, transfer is treated as a deduction.
-        transactionType = 'transfer';
-    }
-    
-    try {
-        // Update wallet balance
-        const walletRef = ref(walletDb, `wallets/${driverId}`);
-        await update(walletRef, {
-            walletBalance: newBalance,
-            updatedAt: serverTimestamp()
-        });
-
-        // Add transaction record
-        const transactionsRef = ref(walletDb, `walletTransactions/${driverId}`);
-        const newTransactionRef = push(transactionsRef);
-        await set(newTransactionRef, {
-            id: newTransactionRef.key,
-            amount: transactionType === 'charge' ? amount : -amount,
-            description,
-            date: serverTimestamp(),
-            type: transactionType,
-            balanceAfter: newBalance,
-        });
-
-        toast({
-            title: 'Success',
-            description: `Wallet updated successfully. New balance: ${newBalance.toFixed(2)} JOD`,
-        });
-
-        // Update UI state
-        setSearchResult(prevResult => prevResult ? {
-            ...prevResult,
-            wallet: {
-                ...prevResult.wallet,
-                walletBalance: newBalance
-            }
-        } : null);
-
-        setIsActionDialogOpen(false);
-
-    } catch (err: any) {
-        console.error("Error performing wallet action:", err);
-        toast({
-            variant: "destructive",
-            title: "Error",
-            description: err.message || `Failed to ${actionType.toLowerCase()} funds.`,
-        });
-    }
+    toast({
+        title: 'Success (Demo)',
+        description: `Wallet action '${actionType}' would be performed here.`,
+    });
+    setIsActionDialogOpen(false);
   };
 
   const handleBulkAction = async (type: 'Add' | 'Deduct') => {
@@ -261,103 +144,13 @@ export default function WalletsPage() {
       return;
     }
     setBulkLoading(true);
-
-    const phoneNumbers = bulkPhoneNumbers.split(/[\n,]+/).map(p => p.trim()).filter(Boolean);
-    if (phoneNumbers.length === 0) {
-      toast({
-        variant: 'destructive',
-        title: 'No Phone Numbers',
-        description: 'Please enter at least one valid phone number.',
-      });
-      setBulkLoading(false);
-      return;
-    }
-
-    try {
-      const driversRef = ref(db, 'users');
-      const driversSnapshot = await get(driversRef);
-      const driversData = driversSnapshot.exists() ? driversSnapshot.val() : {};
-
-      const phoneToIdMap: { [phone: string]: string } = {};
-      // Client-side lookup
-      for (const driverId in driversData) {
-        const driverPhone = driversData[driverId].phone;
-        if (driverPhone) {
-          phoneToIdMap[driverPhone] = driverId;
-        }
-      }
-
-      let successCount = 0;
-      let failureCount = 0;
-      const amount = Number(bulkAmount);
-      const transactionType = type === 'Add' ? 'charge' : 'deduct';
-      
-      const promises = phoneNumbers.map(async (phone) => {
-        const driverId = phoneToIdMap[phone];
-        if (!driverId) {
-          failureCount++;
-          console.warn(`No driver found for phone: ${phone}`);
-          return;
-        }
-
-        const walletRef = ref(walletDb, `wallets/${driverId}`);
-        const walletSnapshot = await get(walletRef);
-        const currentBalance = walletSnapshot.exists() ? walletSnapshot.val().walletBalance : 0;
-        let newBalance = currentBalance;
-        let transactionAmount = amount;
-
-        if (type === 'Add') {
-          newBalance += amount;
-        } else { // Deduct
-          if (amount > currentBalance) {
-            failureCount++;
-            console.warn(`Insufficient balance for driver ${driverId} (phone: ${phone})`);
-            return;
-          }
-          newBalance -= amount;
-          transactionAmount = -amount;
-        }
-
-        const newTransactionRef = push(ref(walletDb, `walletTransactions/${driverId}`));
-
-        const updates: { [key: string]: any } = {};
-        updates[`/wallets/${driverId}/walletBalance`] = newBalance;
-        updates[`/wallets/${driverId}/updatedAt`] = serverTimestamp();
-        updates[`/walletTransactions/${driverId}/${newTransactionRef.key}`] = {
-            id: newTransactionRef.key,
-            amount: transactionAmount,
-            description: bulkDescription,
-            date: serverTimestamp(),
-            type: transactionType,
-            balanceAfter: newBalance,
-        };
-        
-        try {
-            await update(ref(walletDb), updates);
-            successCount++;
-        } catch (error) {
-            failureCount++;
-            console.error(`Failed to update wallet for driver ${driverId}:`, error);
-        }
-      });
-      
-      await Promise.all(promises);
-
-      toast({
-        title: 'Bulk Operation Complete',
-        description: `Successfully updated ${successCount} wallets. Failed to update ${failureCount} wallets. Check console for details.`,
-      });
-
-    } catch (err: any) {
-      console.error("Error performing bulk wallet action:", err);
-      toast({
-          variant: "destructive",
-          title: "Bulk Action Error",
-          description: err.message || `An unexpected error occurred.`,
-      });
-    } finally {
+    setTimeout(() => {
         setBulkLoading(false);
-    }
+        toast({
+            title: 'Bulk Operation Complete (Demo)',
+            description: `Successfully processed bulk action for phone numbers.`,
+        });
+    }, 1500);
   };
 
 
@@ -597,5 +390,3 @@ export default function WalletsPage() {
     </div>
   );
 }
-
-    

@@ -3,10 +3,8 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { customerDb } from '@/lib/firebase-customers';
-import { ref, get } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { User, Phone, Mail, Search, Hash, ArrowLeft } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -17,8 +15,14 @@ type Customer = {
   phoneNumber?: string;
   email?: string;
   tripsCount?: number;
-  // profilePhotoUrl might not exist in the new structure, will use fallback
 };
+
+const MOCK_CUSTOMERS: Customer[] = [
+    { id: 'cust1', fullName: 'Alice Johnson', phoneNumber: '555-0201', email: 'alice@example.com', tripsCount: 12 },
+    { id: 'cust2', fullName: 'Bob Williams', phoneNumber: '555-0202', email: 'bob@example.com', tripsCount: 5 },
+    { id: 'cust3', fullName: 'Charlie Brown', phoneNumber: '555-0203', email: 'charlie@example.com', tripsCount: 23 },
+    { id: 'cust4', fullName: 'Diana Prince', phoneNumber: '555-0204', email: 'diana@example.com', tripsCount: 8 },
+];
 
 const CustomerCard = ({ customer }: { customer: Customer }) => (
   <Link href={`/customer-details/${customer.id}`} className="block">
@@ -26,7 +30,6 @@ const CustomerCard = ({ customer }: { customer: Customer }) => (
       <CardHeader className="bg-muted/30">
         <div className="flex items-center gap-4">
           <Avatar className="h-16 w-16 border-2 border-primary">
-            {/* Assuming no profile photo for now, can be added later */}
             <AvatarFallback><User /></AvatarFallback>
           </Avatar>
           <div>
@@ -70,47 +73,15 @@ export default function CustomerDetailsPage() {
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    const fetchCustomersAndTrips = async () => {
-      try {
-        const usersRef = ref(customerDb, 'users');
-        const historyTripsRef = ref(customerDb, 'historytrips');
-
-        const [userSnapshot, tripsSnapshot] = await Promise.all([
-          get(usersRef),
-          get(historyTripsRef)
-        ]);
-        
-        let customersList: Customer[] = [];
-        if (userSnapshot.exists()) {
-          const usersData = userSnapshot.val();
-          customersList = Object.keys(usersData).map(key => ({
-            id: key,
-            ...usersData[key]
-          }));
-        } else {
-            console.log("No data at 'users' path.");
-        }
-
-        if (tripsSnapshot.exists()) {
-            const tripsData = tripsSnapshot.val();
-            customersList = customersList.map(customer => {
-                const customerTrips = tripsData[customer.id];
-                const tripsCount = customerTrips ? Object.keys(customerTrips).length : 0;
-                return { ...customer, tripsCount };
-            });
-        }
-        
-        setAllCustomers(customersList);
-
-      } catch (err: any) {
-        console.error("Error fetching customers: ", err);
-        setError(err.message || "An unknown error occurred.");
-      } finally {
-        setLoading(false);
-      }
+    const fetchCustomers = async () => {
+        setLoading(true);
+        setTimeout(() => {
+            setAllCustomers(MOCK_CUSTOMERS);
+            setLoading(false);
+        }, 1000);
     };
 
-    fetchCustomersAndTrips();
+    fetchCustomers();
   }, []);
 
   const filteredCustomers = allCustomers.filter(customer => 

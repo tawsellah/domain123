@@ -2,8 +2,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { pricingDb } from '@/lib/firebase-pricing';
-import { ref, get, set } from 'firebase/database';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -32,6 +30,12 @@ const DEFAULT_PRICING: PricingConfig = {
     commissionPercentage: 15,
     commissionPercentageEnabled: true,
   },
+  SUV: {
+    commissionFixed: 1.5,
+    commissionFixedEnabled: true,
+    commissionPercentage: 18,
+    commissionPercentageEnabled: false,
+  },
 };
 
 export default function PricingPage() {
@@ -43,41 +47,10 @@ export default function PricingPage() {
   useEffect(() => {
     const fetchPricing = async () => {
       setLoading(true);
-      try {
-        const pricingRef = ref(pricingDb, 'pricing/default');
-        const snapshot = await get(pricingRef);
-        if (snapshot.exists()) {
-          const data = snapshot.val();
-          // Check if data matches the new structure, otherwise use default
-          const firstKey = Object.keys(data)[0];
-          if (firstKey && 'commissionFixed' in data[firstKey] && 'commissionPercentage' in data[firstKey]) {
-            // Ensure boolean enabled flags exist
-            const sanitizedData = Object.keys(data).reduce((acc, key) => {
-              acc[key] = {
-                ...data[key],
-                commissionFixedEnabled: data[key].commissionFixedEnabled !== false, // default to true
-                commissionPercentageEnabled: data[key].commissionPercentageEnabled !== false, // default to true
-              };
-              return acc;
-            }, {} as PricingConfig);
-            setPricing(sanitizedData);
-          } else {
-             setPricing(DEFAULT_PRICING);
-          }
-        } else {
-          // If no config exists, use a default one
+      setTimeout(() => {
           setPricing(DEFAULT_PRICING);
-        }
-      } catch (error) {
-        console.error('Error fetching pricing:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Failed to fetch pricing configuration.',
-        });
-      } finally {
-        setLoading(false);
-      }
+          setLoading(false);
+      }, 1000);
     };
     fetchPricing();
   }, [toast]);
@@ -85,23 +58,13 @@ export default function PricingPage() {
   const handleSave = async () => {
     if (!pricing) return;
     setSaving(true);
-    try {
-      const pricingRef = ref(pricingDb, 'pricing/default');
-      await set(pricingRef, pricing);
-      toast({
-        title: 'Success',
-        description: 'Pricing configuration saved successfully.',
-      });
-    } catch (error) {
-      console.error('Error saving pricing:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to save pricing configuration.',
-      });
-    } finally {
-      setSaving(false);
-    }
+    setTimeout(() => {
+        setSaving(false);
+        toast({
+            title: 'Success (Demo)',
+            description: 'Pricing configuration would be saved here.',
+        });
+    }, 1000);
   };
 
   const handleInputChange = (vehicle: string, field: keyof Omit<CommissionTier, 'commissionFixedEnabled' | 'commissionPercentageEnabled'>, value: any) => {
@@ -215,5 +178,3 @@ export default function PricingPage() {
     </div>
   );
 }
-
-    

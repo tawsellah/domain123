@@ -4,11 +4,9 @@
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { customerDb } from '@/lib/firebase-customers';
-import { ref, get, update } from 'firebase/database';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { User, Mail, Phone, Calendar, ArrowLeft, Hash, Pencil } from 'lucide-react';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { User, Mail, Phone, Calendar, ArrowLeft, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -38,6 +36,21 @@ type Trip = {
   tripReferenceNumber?: number;
 };
 
+const MOCK_CUSTOMER: Customer = {
+    id: 'cust123',
+    fullName: 'Jane Smith',
+    email: 'jane.smith@example.com',
+    phoneNumber: '+1 (555) 555-5555',
+    createdAt: new Date('2023-05-20').getTime(),
+    gender: 'female',
+};
+
+const MOCK_TRIPS: Trip[] = [
+    { id: 'tripA', tripReferenceNumber: 1001, departureCityValue: 'Amman', arrivalCityValue: 'Irbid', bookedAt: new Date().getTime() - 86400000, driverId: 'driver123', driverNameSnapshot: 'John Doe', paymentType: 'cash', status: 'booked', tripDateTime: new Date().toISOString(), tripPrice: 10.00 },
+    { id: 'tripB', tripReferenceNumber: 1002, departureCityValue: 'Amman', arrivalCityValue: 'Zarqa', bookedAt: new Date().getTime() - 172800000, driverId: 'driver456', driverNameSnapshot: 'Sam Wilson', paymentType: 'cash', status: 'system-cancelled', tripDateTime: new Date(Date.now() - 86400000).toISOString(), tripPrice: 3.00 },
+    { id: 'tripC', tripReferenceNumber: 1003, departureCityValue: 'Irbid', arrivalCityValue: 'Amman', bookedAt: new Date().getTime() - 259200000, driverId: 'driver789', driverNameSnapshot: 'Alice Johnson', paymentType: 'wallet', status: 'user-cancelled', tripDateTime: new Date(Date.now() - 172800000).toISOString(), tripPrice: 5.00 },
+];
+
 const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: string, value: string | number | undefined | null }) => (
     <div className="flex items-start gap-4">
         <div className="text-muted-foreground mt-1">{icon}</div>
@@ -49,48 +62,24 @@ const DetailItem = ({ icon, label, value }: { icon: React.ReactNode, label: stri
 );
 
 export default function CustomerDetailPage({ params }: { params: { customerId: string } }) {
+    const customerIdParam = use(params);
     const [customer, setCustomer] = useState<Customer | null>(null);
     const [trips, setTrips] = useState<Trip[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-    const router = useRouter();
     const { toast } = useToast();
-    const { customerId } = use(params);
+    const { customerId } = customerIdParam;
 
     const fetchCustomerDetails = async () => {
         if (!customerId) return;
         setLoading(true);
-        try {
-            const customerRef = ref(customerDb, `users/${customerId}`);
-            const tripsRef = ref(customerDb, `historytrips/${customerId}`);
-
-            const [customerSnapshot, tripsSnapshot] = await Promise.all([
-                get(customerRef),
-                get(tripsRef)
-            ]);
-
-            if (customerSnapshot.exists()) {
-                setCustomer({ id: customerSnapshot.key, ...customerSnapshot.val() });
-            } else {
-                setError('Customer not found.');
-            }
-
-            if (tripsSnapshot.exists()) {
-                const tripsData = tripsSnapshot.val();
-                const tripsList: Trip[] = Object.keys(tripsData).map(key => ({
-                    id: key,
-                    ...tripsData[key]
-                })).sort((a, b) => (b.bookedAt ?? 0) - (a.bookedAt ?? 0));
-                setTrips(tripsList);
-            }
-
-        } catch (err: any) {
-            setError(err.message || 'Failed to fetch customer details.');
-            console.error(err);
-        } finally {
+        // Mock data fetching
+        setTimeout(() => {
+            setCustomer(MOCK_CUSTOMER);
+            setTrips(MOCK_TRIPS);
             setLoading(false);
-        }
+        }, 1000);
     };
 
     useEffect(() => {
@@ -99,24 +88,11 @@ export default function CustomerDetailPage({ params }: { params: { customerId: s
 
     const handleUpdateCustomer = async (data: CustomerFormData) => {
         if (!customerId) return;
-        try {
-            const customerRef = ref(customerDb, `users/${customerId}`);
-            await update(customerRef, data);
-            
-            toast({
-                title: 'Success',
-                description: 'Customer details updated successfully.',
-            });
-            setIsEditDialogOpen(false);
-            await fetchCustomerDetails(); // Refetch data to show updates
-        } catch (err: any) {
-            console.error(err);
-            toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: err.message || 'Failed to update customer details.',
-            });
-        }
+        toast({
+            title: 'Success (Demo)',
+            description: 'Customer details would be updated here.',
+        });
+        setIsEditDialogOpen(false);
     };
 
 
@@ -174,8 +150,8 @@ export default function CustomerDetailPage({ params }: { params: { customerId: s
         <div className="bg-muted/40 min-h-screen">
             <div className="container mx-auto p-4 md:p-8">
                 <Button asChild variant="ghost" className="mb-6">
-                    <Link href="/">
-                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Home
+                    <Link href="/customer-details">
+                        <ArrowLeft className="mr-2 h-4 w-4" /> Back to Customers
                     </Link>
                 </Button>
 
@@ -280,5 +256,3 @@ export default function CustomerDetailPage({ params }: { params: { customerId: s
         </div>
     );
 }
-
-    

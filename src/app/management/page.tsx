@@ -9,10 +9,6 @@ import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from '@/hooks/use-toast';
-import { db } from '@/lib/firebase';
-import { customerDb } from '@/lib/firebase-customers';
-import { codesDb } from '@/lib/firebase-codes';
-import { ref, get, set, push, serverTimestamp } from 'firebase/database';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -34,7 +30,7 @@ const DEFAULT_INFO: AppInfo = {
     versionCode: '1',
     versionName: '1.0.0',
     splashScreenType: 'url',
-    splashScreenContent: '',
+    splashScreenContent: 'https://picsum.photos/seed/splash/1080/1920',
     splashScreenDuration: 3000,
 };
 
@@ -54,53 +50,11 @@ export default function Management() {
   useEffect(() => {
     const fetchInfo = async () => {
         setLoading(true);
-        try {
-            const driverKeys: (keyof AppInfo)[] = ['appName', 'packageName', 'versionCode', 'versionName', 'splashScreenType', 'splashScreenContent', 'splashScreenDuration'];
-            const customerKeys: (keyof AppInfo)[] = ['appName', 'packageName', 'versionCode', 'versionName', 'splashScreenType', 'splashScreenContent', 'splashScreenDuration'];
-            
-            const driverPaths = driverKeys.map(p => ref(db, p));
-            const customerPaths = customerKeys.map(p => ref(customerDb, p));
-            
-            const [driverSnapshots, customerSnapshots] = await Promise.all([
-                Promise.all(driverPaths.map(p => get(p))),
-                Promise.all(customerPaths.map(p => get(p)))
-            ]);
-
-            const driverData: AppInfo = {
-                appName: driverSnapshots[0].val() ?? DEFAULT_INFO.appName,
-                packageName: driverSnapshots[1].val() ?? DEFAULT_INFO.packageName,
-                versionCode: driverSnapshots[2].val() ?? DEFAULT_INFO.versionCode,
-                versionName: driverSnapshots[3].val() ?? DEFAULT_INFO.versionName,
-                splashScreenType: driverSnapshots[4].val() ?? DEFAULT_INFO.splashScreenType,
-                splashScreenContent: driverSnapshots[5].val() ?? DEFAULT_INFO.splashScreenContent,
-                splashScreenDuration: driverSnapshots[6].val() ?? DEFAULT_INFO.splashScreenDuration,
-            };
-
-             const customerData: AppInfo = {
-                appName: customerSnapshots[0].val() ?? DEFAULT_INFO.appName,
-                packageName: customerSnapshots[1].val() ?? DEFAULT_INFO.packageName,
-                versionCode: customerSnapshots[2].val() ?? DEFAULT_INFO.versionCode,
-                versionName: customerSnapshots[3].val() ?? DEFAULT_INFO.versionName,
-                splashScreenType: customerSnapshots[4].val() ?? DEFAULT_INFO.splashScreenType,
-                splashScreenContent: customerSnapshots[5].val() ?? DEFAULT_INFO.splashScreenContent,
-                splashScreenDuration: customerSnapshots[6].val() ?? DEFAULT_INFO.splashScreenDuration,
-            };
-
-            setDriverAppInfo(driverData);
-            setCustomerAppInfo(customerData);
-
-        } catch (err) {
-            console.error("Error fetching app info:", err);
-            toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: 'Failed to fetch app information.',
-            });
+        setTimeout(() => {
             setDriverAppInfo(DEFAULT_INFO);
-            setCustomerAppInfo(DEFAULT_INFO);
-        } finally {
+            setCustomerAppInfo({...DEFAULT_INFO, appName: 'Tawsellah Customer'});
             setLoading(false);
-        }
+        }, 1000);
     };
     fetchInfo();
   }, [toast]);
@@ -109,31 +63,13 @@ export default function Management() {
   const handleSave = async () => {
     if (!driverAppInfo || !customerAppInfo) return;
     setSaving(true);
-    try {
-        const driverPromises = Object.entries(driverAppInfo).map(([key, value]) => {
-            return set(ref(db, key), value);
-        });
-        
-        const customerPromises = Object.entries(customerAppInfo).map(([key, value]) => {
-            return set(ref(customerDb, key), value);
-        });
-        
-        await Promise.all([...driverPromises, ...customerPromises]);
-
-        toast({
-            title: 'Success',
-            description: 'App information saved successfully.',
-        });
-    } catch (err: any) {
-        console.error("Error saving app info:", err);
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: err.message || 'Failed to save app information.',
-        });
-    } finally {
+    setTimeout(() => {
         setSaving(false);
-    }
+        toast({
+            title: 'Success (Demo)',
+            description: 'App information would be saved here.',
+        });
+    }, 1000);
   };
 
   const handleDriverInputChange = (field: keyof AppInfo, value: string | number) => {
@@ -155,49 +91,24 @@ export default function Management() {
     }
     setGeneratingCodes(true);
 
-    try {
-        const codesRef = ref(codesDb, 'topUpCodes');
+    setTimeout(() => {
         const generatedCodes = [];
-
         for (let i = 0; i < numberOfCodes; i++) {
-            const newCodeRef = push(codesRef);
             const code = Math.random().toString(36).substring(2, 10).toUpperCase();
-            
-            const newCodeData = {
-                amount: codeAmount,
-                code: code,
-                createdAt: serverTimestamp(),
-                status: 'unused',
-                driverId: null,
-                usedAt: null,
-            };
-            
-            await set(newCodeRef, newCodeData);
             generatedCodes.push({ Code: code, Amount: codeAmount });
         }
-
-        toast({
-            title: 'Success!',
-            description: `${numberOfCodes} codes have been generated successfully.`
-        });
         
-        // Export to Excel
         const worksheet = XLSX.utils.json_to_sheet(generatedCodes);
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "Top-up Codes");
         XLSX.writeFile(workbook, `TopUpCodes_${new Date().toISOString()}.xlsx`);
-
-
-    } catch (error: any) {
-        console.error("Error generating codes:", error);
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'Failed to generate codes.'
-        });
-    } finally {
+        
         setGeneratingCodes(false);
-    }
+        toast({
+            title: 'Success! (Demo)',
+            description: `${numberOfCodes} codes have been generated and exported.`
+        });
+    }, 1500);
   };
 
   const renderInfoCard = (

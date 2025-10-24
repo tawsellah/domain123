@@ -16,9 +16,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { db } from '@/lib/firebase';
-import { customerDb } from '@/lib/firebase-customers';
-import { ref, get, set } from 'firebase/database';
 import Link from 'next/link';
 
 type PopupConfig = {
@@ -60,30 +57,11 @@ export default function AlertsPage() {
   useEffect(() => {
     const fetchConfig = async () => {
         setLoading(true);
-        try {
-            const driverAlertRef = ref(db, 'Alerts');
-            const customerAlertRef = ref(customerDb, 'Alerts');
-
-            const [driverSnapshot, customerSnapshot] = await Promise.all([get(driverAlertRef), get(customerAlertRef)]);
-
-            const driverData = driverSnapshot.exists() ? driverSnapshot.val() : {};
-            const customerData = customerSnapshot.exists() ? customerSnapshot.val() : {};
-
-            setDriverConfig({ ...DEFAULT_CONFIG, ...driverData });
-            setCustomerConfig({ ...DEFAULT_CONFIG, ...customerData });
-
-        } catch (err) {
-            console.error("Error fetching alert config:", err);
-            toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: 'Failed to fetch alert configuration.',
-            });
+        setTimeout(() => {
             setDriverConfig(DEFAULT_CONFIG);
-            setCustomerConfig(DEFAULT_CONFIG);
-        } finally {
+            setCustomerConfig({ ...DEFAULT_CONFIG, title: 'Customer App Update' });
             setLoading(false);
-        }
+        }, 1000);
     };
     fetchConfig();
   }, [toast]);
@@ -91,31 +69,13 @@ export default function AlertsPage() {
   const handleSave = async () => {
     if (!driverConfig || !customerConfig) return;
     setSaving(true);
-    
-    try {
-      const driverAlertRef = ref(db, 'Alerts');
-      const customerAlertRef = ref(customerDb, 'Alerts');
-
-      await Promise.all([
-          set(driverAlertRef, driverConfig),
-          set(customerAlertRef, customerConfig)
-      ]);
-
-      toast({
-        title: 'Success',
-        description: 'Popup configurations saved successfully.',
-      });
-
-    } catch (err: any) {
-        console.error("Error saving alert config:", err);
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: err.message || 'Failed to save configuration.',
-        });
-    } finally {
+    setTimeout(() => {
         setSaving(false);
-    }
+        toast({
+            title: 'Success (Demo)',
+            description: 'Popup configurations would be saved here.',
+        });
+    }, 1000);
   };
 
   const handleDriverValueChange = (field: keyof PopupConfig, value: any) => {

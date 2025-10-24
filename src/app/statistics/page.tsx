@@ -10,11 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Label } from "@/components/ui/label";
 import { DateRange } from "react-day-picker";
-import { tripsDb } from "@/lib/firebase-trips";
-import { db } from "@/lib/firebase";
-import { customerDb } from "@/lib/firebase-customers";
-import { walletDb } from "@/lib/firebase-wallets";
-import { ref, get } from "firebase/database";
 import { useToast } from "@/hooks/use-toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -89,50 +84,19 @@ const StatCard = ({ title, value, icon, description }: { title: string, value: s
 
 export default function Statistics() {
     const [filters, setFilters] = useState<FilterState>({});
-    const [startPoints, setStartPoints] = useState<string[]>([]);
-    const [destinations, setDestinations] = useState<string[]>([]);
-    const [loadingLocations, setLoadingLocations] = useState(true);
+    const [startPoints, setStartPoints] = useState<string[]>(['Amman', 'Irbid', 'Zarqa']);
+    const [destinations, setDestinations] = useState<string[]>(['Amman', 'Irbid', 'Zarqa']);
+    const [loadingLocations, setLoadingLocations] = useState(false);
     const [loading, setLoading] = useState(false);
     const [results, setResults] = useState<any[]>([]);
     const [summaryData, setSummaryData] = useState<SummaryData | null>(null);
     const { toast } = useToast();
 
     useEffect(() => {
-        const fetchLocations = async () => {
+        // Mock loading locations
         setLoadingLocations(true);
-        try {
-            const [currentTripsSnap, finishedTripsSnap] = await Promise.all([
-            get(ref(tripsDb, 'currentTrips')),
-            get(ref(tripsDb, 'finishedTrips')),
-            ]);
-
-            const allTrips = { 
-                ...(currentTripsSnap.exists() ? currentTripsSnap.val() : {}),
-                ...(finishedTripsSnap.exists() ? finishedTripsSnap.val() : {})
-            };
-
-            const uniqueStartPoints = new Set<string>();
-            const uniqueDestinations = new Set<string>();
-
-            for (const tripId in allTrips) {
-            const trip = allTrips[tripId];
-            if (trip.startPoint) uniqueStartPoints.add(trip.startPoint);
-            if (trip.destination) uniqueDestinations.add(trip.destination);
-            }
-
-            setStartPoints(Array.from(uniqueStartPoints).sort());
-            setDestinations(Array.from(uniqueDestinations).sort());
-
-        } catch (error) {
-            console.error("Failed to fetch trip locations:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Failed to fetch locations.'});
-        } finally {
-            setLoadingLocations(false);
-        }
-        };
-
-        fetchLocations();
-    }, [toast]);
+        setTimeout(() => setLoadingLocations(false), 500);
+    }, []);
 
     const handleFilterChange = (key: keyof FilterState, value: any) => {
         setFilters(prev => ({ ...prev, [key]: value }));
@@ -142,158 +106,27 @@ export default function Statistics() {
         setLoading(true);
         setResults([]);
         setSummaryData(null);
-        try {
-            const [driversSnap, customersSnap, walletsSnap, walletTransactionsSnap, currentTripsSnap, finishedTripsSnap] = await Promise.all([
-                get(ref(db, 'users')),
-                get(ref(customerDb, 'users')),
-                get(ref(walletDb, 'wallets')),
-                get(ref(walletDb, 'walletTransactions')),
-                get(ref(tripsDb, 'currentTrips')),
-                get(ref(tripsDb, 'finishedTrips')),
-            ]);
-
-            const drivers = driversSnap.exists() ? driversSnap.val() : {};
-            const customers = customersSnap.exists() ? customersSnap.val() : {};
-            const wallets = walletsSnap.exists() ? walletsSnap.val() : {};
-            const walletTransactions = walletTransactionsSnap.exists() ? walletTransactionsSnap.val() : {};
-            const allTrips = { 
-                ...(currentTripsSnap.exists() ? currentTripsSnap.val() : {}),
-                ...(finishedTripsSnap.exists() ? finishedTripsSnap.val() : {})
+        
+        setTimeout(() => {
+            const mockResults = [
+                { id: 'trip1', tripReferenceNumber: 1001, startPoint: 'Amman', destination: 'Irbid', status: 'completed', passengers: [{}, {}], driverId: 'driver1' },
+                { id: 'trip2', tripReferenceNumber: 1002, startPoint: 'Amman', destination: 'Irbid', status: 'cancelled', passengers: [{}], driverId: 'driver2' },
+            ];
+            const mockSummary: SummaryData = {
+                totalTrips: 2,
+                completedTrips: 1,
+                cancelledTrips: 1,
+                totalBookings: 3,
+                uniqueDrivers: 2,
+                walletCharges: 500.75,
+                walletDeductions: 120.50,
             };
 
-            const enrichedTrips = Object.entries(allTrips).map(([tripId, trip]: [string, any]) => {
-                const driver = drivers[trip.driverId] || {};
-                const wallet = wallets[trip.driverId] || { walletBalance: 0 };
-                const passengers = Object.values(trip.offeredSeatsConfig || {})
-                    .filter((p): p is object => typeof p === 'object' && p !== null)
-                    .map((p: any) => ({
-                        ...p,
-                        details: customers[p.userId] || {}
-                    }));
-                
-                return {
-                    ...trip,
-                    id: tripId,
-                    driver: { ...driver, walletBalance: wallet.walletBalance },
-                    passengers,
-                };
-            });
-
-            const filteredResults = enrichedTrips.filter(trip => {
-                const tripDate = new Date(trip.dateTime);
-                // DATE & TIME
-                if (filters.dateRange?.from && tripDate < filters.dateRange.from) return false;
-                if (filters.dateRange?.to && tripDate > filters.dateRange.to) return false;
-                
-                const tripTime = `${tripDate.getHours().toString().padStart(2, '0')}:${tripDate.getMinutes().toString().padStart(2, '0')}`;
-                if (filters.timeMin && tripTime < filters.timeMin) return false;
-                if (filters.timeMax && tripTime > filters.timeMax) return false;
-
-                // TRIP FILTERS
-                if (filters.startPoint && trip.startPoint !== filters.startPoint) return false;
-                if (filters.destination && trip.destination !== filters.destination) return false;
-                if (filters.meetingPoint && !trip.meetingPoint?.toLowerCase().includes(filters.meetingPoint.toLowerCase())) return false;
-                if (filters.pricePerPassengerMin !== undefined && trip.pricePerPassenger < filters.pricePerPassengerMin) return false;
-                if (filters.pricePerPassengerMax !== undefined && trip.pricePerPassenger > filters.pricePerPassengerMax) return false;
-                
-                if (filters.availableSeatsMin !== undefined || filters.availableSeatsMax !== undefined) {
-                    const available = Object.values(trip.offeredSeatsConfig).filter(s => s === true).length;
-                    if(filters.availableSeatsMin !== undefined && available < filters.availableSeatsMin) return false;
-                    if(filters.availableSeatsMax !== undefined && available > filters.availableSeatsMax) return false;
-                }
-                
-                // DRIVER FILTERS
-                if (filters.vehicleType && !trip.driver.vehicleType?.toLowerCase().includes(filters.vehicleType.toLowerCase())) return false;
-                if (filters.vehicleColor && !trip.driver.vehicleColor?.toLowerCase().includes(filters.vehicleColor.toLowerCase())) return false;
-                if (filters.vehicleYearMin !== undefined && trip.driver.vehicleYear < filters.vehicleYearMin) return false;
-                if (filters.vehicleYearMax !== undefined && trip.driver.vehicleYear > filters.vehicleYearMax) return false;
-                if (filters.ratingMin !== undefined && trip.driver.rating < filters.ratingMin) return false;
-                if (filters.ratingMax !== undefined && trip.driver.rating > filters.ratingMax) return false;
-                if (filters.tripsCountMin !== undefined && trip.driver.tripsCount < filters.tripsCountMin) return false;
-                if (filters.tripsCountMax !== undefined && trip.driver.tripsCount > filters.tripsCountMax) return false;
-                if (filters.licenseExpiry && trip.driver.licenseExpiry && new Date(trip.driver.licenseExpiry) < new Date(filters.licenseExpiry)) return false;
-                if (filters.walletBalanceMin !== undefined && trip.driver.walletBalance < filters.walletBalanceMin) return false;
-                if (filters.walletBalanceMax !== undefined && trip.driver.walletBalance > filters.walletBalanceMax) return false;
-
-                // PASSENGER & STATUS FILTERS (can match ANY passenger)
-                let passengerMatch = true;
-                if (filters.paymentMethod || filters.gender) {
-                    passengerMatch = trip.passengers.some((p: any) => {
-                         if (filters.paymentMethod && p.paymentType !== filters.paymentMethod) return false;
-                         if (filters.gender && p.gender !== filters.gender) return false;
-                         return true;
-                    });
-                }
-                if (!passengerMatch) return false;
-                
-                if (filters.bookedSeat && !trip.passengers.some((p:any) => p.seat === filters.bookedSeat)) return false;
-
-
-                // TRIP STATUS
-                const statusFilters = [];
-                if (filters.statusCompleted) statusFilters.push('completed');
-                if (filters.statusCancelled) statusFilters.push('cancelled', 'system-cancelled');
-                if (filters.statusTransferred) statusFilters.push('transferred'); // Assuming 'transferred' is a status
-                
-                if (statusFilters.length > 0 && !statusFilters.includes(trip.status)) {
-                    return false;
-                }
-
-                return true;
-            });
-            
-            setResults(filteredResults);
-
-            // --- CALCULATE SUMMARY DATA ---
-            if (filteredResults.length > 0) {
-                const uniqueDriverIds = new Set<string>();
-                let totalBookings = 0;
-                let walletCharges = 0;
-                let walletDeductions = 0;
-
-                filteredResults.forEach(trip => {
-                    uniqueDriverIds.add(trip.driverId);
-                    totalBookings += trip.passengers.length;
-                });
-                
-                const driverIdArray = Array.from(uniqueDriverIds);
-
-                driverIdArray.forEach(driverId => {
-                    const transactions = walletTransactions[driverId] || {};
-                    for (const txId in transactions) {
-                        const tx = transactions[txId];
-                        const txDate = new Date(tx.date);
-
-                        if (filters.dateRange?.from && txDate < filters.dateRange.from) continue;
-                        if (filters.dateRange?.to && txDate > filters.dateRange.to) continue;
-
-                        if (tx.type === 'charge') {
-                            walletCharges += tx.amount;
-                        } else if (tx.type === 'deduct') {
-                            walletDeductions += Math.abs(tx.amount);
-                        }
-                    }
-                });
-
-                setSummaryData({
-                    totalTrips: filteredResults.length,
-                    cancelledTrips: filteredResults.filter(t => t.status === 'cancelled' || t.status === 'system-cancelled').length,
-                    completedTrips: filteredResults.filter(t => t.status === 'completed').length,
-                    totalBookings: totalBookings,
-                    uniqueDrivers: uniqueDriverIds.size,
-                    walletCharges,
-                    walletDeductions,
-                });
-            }
-            
-            toast({ title: 'Success', description: `Found ${filteredResults.length} matching records.` });
-
-        } catch (error: any) {
-             console.error("Failed to apply filters:", error);
-             toast({ variant: 'destructive', title: 'Error', description: error.message || 'Failed to fetch and filter data.'});
-        } finally {
+            setResults(mockResults);
+            setSummaryData(mockSummary);
             setLoading(false);
-        }
+            toast({ title: 'Success (Demo)', description: `Found ${mockResults.length} matching records.` });
+        }, 1500);
     };
 
     const handleResetFilters = () => {
@@ -311,66 +144,13 @@ export default function Statistics() {
             });
             return;
         }
-
-        const flattenedData = results.flatMap(trip => {
-            const baseTripData = {
-                'Trip ID': trip.id,
-                'Trip Ref Number': trip.tripReferenceNumber,
-                'Start Point': trip.startPoint,
-                'Destination': trip.destination,
-                'Meeting Point': trip.meetingPoint,
-                'Departure Time': new Date(trip.dateTime).toLocaleString(),
-                'Arrival Time': trip.expectedArrivalTime,
-                'Price Per Passenger (JOD)': trip.pricePerPassenger,
-                'Trip Status': trip.status,
-                'Cancellation Reason': trip.cancellationReason || 'N/A',
-                'Driver ID': trip.driverId,
-                'Driver Name': trip.driver?.fullName,
-                'Driver Phone': trip.driver?.phone,
-                'Driver Rating': trip.driver?.rating,
-                'Driver Trips Count': trip.driver?.tripsCount,
-                'Driver Wallet Balance (JOD)': trip.driver?.walletBalance,
-                'Vehicle Type': trip.driver?.vehicleType,
-                'Vehicle Color': trip.driver?.vehicleColor,
-                'Vehicle Year': trip.driver?.vehicleYear,
-                'Vehicle Plate': trip.driver?.vehiclePlateNumber,
-            };
-
-            if (trip.passengers.length === 0) {
-                return [{
-                    ...baseTripData,
-                    'Passenger ID': 'N/A',
-                    'Passenger Name': 'N/A',
-                    'Passenger Phone': 'N/A',
-                    'Passenger Gender': 'N\\A',
-                    'Booked Seat': 'N/A',
-                    'Payment Method': 'N/A',
-                }];
-            }
-
-            return trip.passengers.map((p: any) => ({
-                ...baseTripData,
-                'Passenger ID': p.userId,
-                'Passenger Name': p.fullName,
-                'Passenger Phone': p.phone,
-                'Passenger Gender': p.gender,
-                'Booked Seat': p.selectedStop,
-                'Payment Method': p.paymentType,
-            }));
-        });
         
-        const worksheet = XLSX.utils.json_to_sheet(flattenedData);
+        // This part would work with real data.
+        const worksheet = XLSX.utils.json_to_sheet(results);
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, 'Statistics Report');
-
-        // Set column widths
-        const columnWidths = Object.keys(flattenedData[0] || {}).map(key => ({
-            wch: key.length > 20 ? key.length : 20 // min width of 20 chars
-        }));
-        worksheet['!cols'] = columnWidths;
-
-        XLSX.writeFile(workbook, 'Tawsellah_Statistics_Report.xlsx');
-         toast({ title: 'Exporting...', description: 'Your report is being downloaded.'});
+        XLSX.writeFile(workbook, 'Tawsellah_Statistics_Report_Demo.xlsx');
+        toast({ title: 'Exporting...', description: 'Your report is being downloaded.'});
     };
 
     return (
